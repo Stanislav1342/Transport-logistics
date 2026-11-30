@@ -41,7 +41,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import uvicorn
 
-from core import portal_db, server_config
+from core import mailer, portal_db, server_config
 from monitoring.advantum.config import Config, load_config
 from monitoring.advantum.export import ExportResult, export_thermographs
 from opt import generate_orders as orders_core
@@ -78,7 +78,7 @@ except Exception as _mc_exc:
 
 # ─── Настройка FastAPI и CORS ─────────────────────────────────────────────────
 
-PORTAL_VERSION = "2.16"
+PORTAL_VERSION = "2.17"
 app = FastAPI(title="ПУЛЬС — Транспортная логистика", version=f"v{PORTAL_VERSION}")
 
 ALLOWED_ORIGIN_REGEX = (
@@ -706,39 +706,11 @@ def get_network_base_dir() -> str:
 
 
 def get_schedules_dir() -> str:
-    net_base = get_network_base_dir()
-    if net_base:
-        network_base = os.path.join(net_base, "Готовые недельные графики")
-        try:
-            drive = os.path.splitdrive(network_base)[0]
-            if drive and os.path.exists(drive + "\\"):
-                os.makedirs(network_base, exist_ok=True)
-                return network_base
-            elif os.path.exists(network_base):
-                return network_base
-        except Exception:
-            pass
-
-    user_home = os.path.expanduser("~")
-    desktop_candidates = [
-        os.path.join(user_home, "OneDrive", "Рабочий стол"),
-        os.path.join(user_home, "OneDrive", "Desktop"),
-        os.path.join(user_home, "Рабочий стол"),
-        os.path.join(user_home, "Desktop"),
-    ]
-    for c in desktop_candidates:
-        if os.path.exists(c):
-            folder = os.path.join(c, "Готовые недельные графики")
-            os.makedirs(folder, exist_ok=True)
-            return folder
-
-    folder = os.path.join(user_home, "Desktop", "Готовые недельные графики")
-    os.makedirs(folder, exist_ok=True)
-    return folder
+    return server_config.get_schedules_data_dir(BASE_DIR)
 
 
 def get_orders_dir() -> str:
-    return orders_core.get_orders_dir()
+    return server_config.get_orders_data_dir(BASE_DIR)
 
 
 def load_schedules_contacts() -> dict[str, str]:
@@ -1222,46 +1194,17 @@ def _is_same_host_client(request: Request) -> bool:
 @app.get("/api/orders/BridgeDownload")
 @app.get("/api/outlook-bridge/download")
 def download_outlook_bridge(request: Request):
-    """Позволяет сотруднику в 1 клик скачать легкий скрипт outlook_bridge.py на свой ПК."""
-    bridge_path = os.path.join(BASE_DIR, "opt", "outlook_bridge.py")
-    if not os.path.exists(bridge_path):
-        bridge_path = os.path.join(BASE_DIR, "outlook_bridge.py")
-    if not os.path.exists(bridge_path):
-        raise HTTPException(status_code=404, detail="Файл outlook_bridge.py не найден на сервере")
-    return FileResponse(
-        bridge_path,
-        filename="outlook_bridge.py",
-        media_type="text/x-python",
+    raise HTTPException(
+        status_code=410,
+        detail="Локальный outlook_bridge отключён в корпоративной серверной версии.",
     )
 
 
 @app.get("/api/outlook-bridge/download-bat")
 def download_outlook_bridge_bat(request: Request):
-    """Генерирует и отдает .bat файл для удобного запуска моста Outlook на ПК сотрудника в 2 клика."""
-    net_dir = get_network_base_dir()
-    net_branch = (
-        f') else if exist "{os.path.join(net_dir, "outlook_bridge.py")}" (\r\n'
-        f'    python "{os.path.join(net_dir, "outlook_bridge.py")}"\r\n'
-        if net_dir
-        else ""
-    )
-    bat_content = (
-        "@echo off\r\n"
-        "chcp 65001 >nul\r\n"
-        "title Мост Outlook — ПУЛЬС Транспортная логистика\r\n"
-        "if exist \"%~dp0outlook_bridge.py\" (\r\n"
-        "    python \"%~dp0outlook_bridge.py\"\r\n"
-        + net_branch
-        + ") else (\r\n"
-        "    echo [ОШИБКА] Положите файл outlook_bridge.py рядом с этим файлом!\r\n"
-        "    pause\r\n"
-        ")\r\n"
-    )
-    from fastapi.responses import Response
-    return Response(
-        content=bat_content.encode("utf-8"),
-        media_type="application/bat",
-        headers={"Content-Disposition": 'attachment; filename="Start_Outlook_Bridge.bat"'},
+    raise HTTPException(
+        status_code=410,
+        detail="Локальный outlook_bridge отключён в корпоративной серверной версии.",
     )
 
 
@@ -1274,72 +1217,15 @@ def prepare_schedule_emails(req: EmailRequest, request: Request):
 
 @app.post("/api/send-emails")
 def send_emails(req: EmailRequest, request: Request):
-    """Отправка писем по графикам (ТОЛЬКО если браузер открыт непосредственно на самом ПК-сервере, иначе требует локальный мост на ПК сотрудника)."""
+    """Отправка писем по графикам (через корпоративный SMTP при его включении)."""
     user = check_auth(request, required_section="opt_schedules")
-    if not _is_same_host_client(request):
-        return {
-            "status": "bridge_required",
-            "message": (
-                "Чтобы черновики и письма создавались в вашем личном Outlook (на вашем компьютере), "
-                "запустите на своем ПК помощник «outlook_bridge.py»."
-            ),
-        }
+    if not mailer.is_mail_enabled():
+        raise HTTPException(status_code=503, detail=mailer.MAIL_DISABLED_MESSAGE)
     pkg = _build_schedule_email_packages(req, user["login"])
     if pkg.get("status") != "success":
         return pkg
-
-    emails = pkg.get("emails", [])
-    missing_carriers = pkg.get("missing", [])
-    draft_mode = (req.mode == "draft")
-
-    try:
-        import pythoncom
-        import win32com.client as win32
-
-        pythoncom.CoInitialize()
-        outlook = win32.Dispatch("outlook.application")
-
-        sent_count = 0
-        for item in emails:
-            mail = outlook.CreateItem(0)
-            mail.To = item["to"]
-            mail.Subject = item["subject"]
-            mail.HTMLBody = item["html_body"]
-            if draft_mode:
-                mail.Save()
-            else:
-                mail.Send()
-            sent_count += 1
-
-        action_text = "сохранено в Черновиках" if draft_mode else "отправлено"
-        missing_info = ""
-        if missing_carriers:
-            missing_msgs = [f"почта {c} не найдена в базе" for c in missing_carriers]
-            missing_info = "\nВнимание: " + "; ".join(missing_msgs) + "."
-
-        if sent_count > 0:
-            return {
-                "status": "success",
-                "message": f"Успешно {action_text} писем перевозчикам: {sent_count} шт.{missing_info}",
-                "count": sent_count,
-                "missing": missing_carriers,
-            }
-        return {
-            "status": "warning",
-            "message": f"Письма не сформированы.{missing_info}",
-            "count": 0,
-            "missing": missing_carriers,
-        }
-    except ImportError:
-        action_text = "черновиков" if draft_mode else "отправки"
-        return {
-            "status": "warning",
-            "message": f"На сервере не установлен Outlook/pywin32 (подготовлено писем для {action_text}: {len(emails)} шт.). Для отправки со своего ПК запустите outlook_bridge.py.",
-            "count": len(emails),
-            "missing": missing_carriers,
-        }
-    except Exception as e:
-        return {"status": "error", "message": f"Ошибка Outlook: {str(e)}"}
+    res = mailer.send_emails_via_smtp(pkg.get("emails", []))
+    return {"status": "success", "message": f"Отправлено писем: {res['sent']}", **res}
 
 
 def _build_free_trips_email_packages(req: EmailRequest, user_login: str) -> dict[str, Any]:
@@ -1421,56 +1307,13 @@ def prepare_free_trips_emails(req: EmailRequest, request: Request):
 @app.post("/api/send-free-trips-emails")
 def send_free_trips_emails(req: EmailRequest, request: Request):
     user = check_auth(request, required_section="opt_schedules")
-    if not _is_same_host_client(request):
-        return {
-            "status": "bridge_required",
-            "message": (
-                "Чтобы черновики и письма создавались в вашем личном Outlook (на вашем компьютере), "
-                "запустите на своем ПК помощник «outlook_bridge.py»."
-            ),
-        }
+    if not mailer.is_mail_enabled():
+        raise HTTPException(status_code=503, detail=mailer.MAIL_DISABLED_MESSAGE)
     pkg = _build_free_trips_email_packages(req, user["login"])
     if pkg.get("status") != "success":
         return pkg
-
-    emails = pkg.get("emails", [])
-    free_cnt = pkg.get("free_trips_count", 0)
-    draft_mode = (req.mode == "draft")
-
-    try:
-        import pythoncom
-        import win32com.client as win32
-
-        pythoncom.CoInitialize()
-        outlook = win32.Dispatch("outlook.application")
-
-        sent_count = 0
-        for item in emails:
-            mail = outlook.CreateItem(0)
-            mail.To = item["to"]
-            mail.Subject = item["subject"]
-            mail.HTMLBody = item["html_body"]
-            if draft_mode:
-                mail.Save()
-            else:
-                mail.Send()
-            sent_count += 1
-
-        action_text = "сохранено в Черновиках" if draft_mode else "отправлено"
-        return {
-            "status": "success",
-            "message": f"Рассылка о свободных рейсах ({free_cnt} рейс.) успешно выполнена: {action_text} {sent_count} писем всем перевозчикам из базы!",
-            "count": sent_count,
-        }
-    except ImportError:
-        action_text = "черновиков" if draft_mode else "отправки"
-        return {
-            "status": "warning",
-            "message": f"На сервере не установлен Outlook/pywin32 (подготовлено писем о свободных рейсах ({free_cnt} шт.) для {action_text}: {len(emails)} перевозчикам). Запустите outlook_bridge.py.",
-            "count": len(emails),
-        }
-    except Exception as e:
-        return {"status": "error", "message": f"Ошибка Outlook: {str(e)}"}
+    res = mailer.send_emails_via_smtp(pkg.get("emails", []))
+    return {"status": "success", "message": f"Отправлено писем: {res['sent']}", **res}
 
 
 def _generate_orders_from_excel_path(excel_path: str, user_login: str) -> dict[str, Any]:
@@ -1581,30 +1424,11 @@ def generate_orders_api(request: Request, file: UploadFile = File(...)):
 
 @app.post("/api/orders/generate-from-notebook")
 def generate_orders_from_notebook(request: Request):
-    user = check_auth(request, required_section="opt_orders")
-    src_path, err_msg = resolve_orders_notebook_file()
-    if not src_path:
-        return {"status": "error", "message": err_msg}
-
-    req_temp_dir = tempfile.mkdtemp(prefix="puls_orders_nb_")
-    try:
-        safe_name = os.path.basename(src_path)
-        temp_path = os.path.join(req_temp_dir, safe_name)
-        shutil.copyfile(src_path, temp_path)
-        res = _generate_orders_from_excel_path(temp_path, user["login"])
-        if isinstance(res, dict):
-            res["source_filename"] = safe_name
-            try:
-                res["source_mtime_str"] = datetime.datetime.fromtimestamp(
-                    os.path.getmtime(src_path)
-                ).strftime("%d.%m.%Y %H:%M")
-            except Exception:
-                res["source_mtime_str"] = ""
-        return res
-    except Exception as e:
-        return {"status": "error", "message": str(e)}
-    finally:
-        shutil.rmtree(req_temp_dir, ignore_errors=True)
+    check_auth(request, required_section="opt_orders")
+    raise HTTPException(
+        status_code=501,
+        detail="Чтение локального файла «Тетрадь» отключено. Загрузите реестр отгрузок (.xlsx) через форму в браузере.",
+    )
 
 
 @app.get("/api/orders/download-file")
@@ -1731,76 +1555,15 @@ def prepare_orders_emails(req: EmailRequest, request: Request):
 
 @app.post("/api/orders/send-emails")
 def send_orders_emails(req: EmailRequest, request: Request):
-    """Отправка индивидуальных заявок перевозчикам с вложением .docx (ТОЛЬКО если браузер открыт непосредственно на ПК-сервере)."""
+    """Отправка индивидуальных заявок перевозчикам с вложением .docx (через корпоративный SMTP при его включении)."""
     user = check_auth(request, required_section="opt_orders")
-    if not _is_same_host_client(request):
-        return {
-            "status": "bridge_required",
-            "message": (
-                "Чтобы черновики и письма с заявками создавались в вашем личном Outlook (на вашем компьютере), "
-                "запустите на своем ПК помощник «outlook_bridge.py»."
-            ),
-        }
+    if not mailer.is_mail_enabled():
+        raise HTTPException(status_code=503, detail=mailer.MAIL_DISABLED_MESSAGE)
     pkg = _build_orders_email_packages(req, user["login"], include_base64=False)
     if pkg.get("status") != "success":
         return pkg
-
-    emails = pkg.get("emails", [])
-    missing_carriers = pkg.get("missing", [])
-    draft_mode = (req.mode == "draft")
-
-    try:
-        import pythoncom
-        import win32com.client as win32
-
-        pythoncom.CoInitialize()
-        outlook = win32.Dispatch("outlook.application")
-
-        sent_count = 0
-        for item in emails:
-            mail = outlook.CreateItem(0)
-            mail.To = item["to"]
-            mail.Subject = item["subject"]
-            mail.HTMLBody = item["html_body"]
-            for att in item.get("attachments", []):
-                fpath = att.get("network_path")
-                if fpath and os.path.exists(fpath):
-                    mail.Attachments.Add(os.path.abspath(fpath))
-            if draft_mode:
-                mail.Save()
-            else:
-                mail.Send()
-            sent_count += 1
-
-        action_text = "сохранено в Черновиках" if draft_mode else "отправлено"
-        missing_info = ""
-        if missing_carriers:
-            missing_msgs = [f"почта {c} не найдена в базе" for c in missing_carriers]
-            missing_info = "\nВнимание: " + "; ".join(missing_msgs) + "."
-
-        if sent_count > 0:
-            return {
-                "status": "success",
-                "message": f"Успешно {action_text} писем с заявками перевозчикам: {sent_count} шт.{missing_info}",
-                "count": sent_count,
-                "missing": missing_carriers,
-            }
-        return {
-            "status": "warning",
-            "message": f"Письма не сформированы.{missing_info}",
-            "count": 0,
-            "missing": missing_carriers,
-        }
-    except ImportError:
-        action_text = "черновиков" if draft_mode else "отправки"
-        return {
-            "status": "warning",
-            "message": f"На сервере не установлен Outlook/pywin32 (подготовлено писем с заявками .docx для {action_text}: {len(emails)} шт.). Для отправки со своего ПК запустите outlook_bridge.py.",
-            "count": len(emails),
-            "missing": missing_carriers,
-        }
-    except Exception as e:
-        return {"status": "error", "message": f"Ошибка Outlook: {str(e)}"}
+    res = mailer.send_emails_via_smtp(pkg.get("emails", []))
+    return {"status": "success", "message": f"Отправлено писем: {res['sent']}", **res}
 
 
 # ==============================================================================
@@ -2616,57 +2379,13 @@ async def prepare_thermo_email(task_id: str, req: ThermoEmailRequest, request: R
 async def send_thermo_email(task_id: str, req: ThermoEmailRequest, request: Request):
     check_auth(request, required_section="thermo")
     _validate_task_id(task_id)
-
-    if not _is_same_host_client(request):
-        return {
-            "status": "bridge_required",
-            "message": (
-                "Чтобы черновики и письма создавались в вашем личном Outlook (на вашем компьютере), "
-                "запустите на своем ПК помощник «outlook_bridge.py»."
-            ),
-        }
-
+    if not mailer.is_mail_enabled():
+        raise HTTPException(status_code=503, detail=mailer.MAIL_DISABLED_MESSAGE)
     prep = await prepare_thermo_email(task_id, req, request)
     if prep.get("status") != "success":
         return prep
-
-    emails = prep.get("emails", [])
-    draft_mode = (req.mode == "draft")
-
-    try:
-        import pythoncom
-        import win32com.client as win32
-
-        pythoncom.CoInitialize()
-        outlook = win32.Dispatch("outlook.application")
-
-        for item in emails:
-            mail = outlook.CreateItem(0)
-            mail.To = item["to"]
-            if item.get("cc"):
-                mail.CC = item["cc"]
-            mail.Subject = item["subject"]
-            mail.HTMLBody = item["html_body"]
-            for att in item.get("attachments", []):
-                fpath = att.get("network_path")
-                if fpath and os.path.exists(fpath):
-                    mail.Attachments.Add(os.path.abspath(fpath))
-            if draft_mode:
-                mail.Save()
-            else:
-                mail.Send()
-
-        action_text = (
-            "сохранены в Черновиках вашего Outlook"
-            if draft_mode
-            else "отправлены с вашей почты Outlook"
-        )
-        return {
-            "status": "success",
-            "message": f"Температурные графики успешно {action_text}!",
-        }
-    except Exception as e:
-        return {"status": "error", "message": f"Ошибка Outlook: {str(e)}"}
+    res = mailer.send_emails_via_smtp(prep.get("emails", []))
+    return {"status": "success", "message": f"Отправлено писем: {res['sent']}", **res}
 
 
 @app.get("/api/health")
@@ -2700,6 +2419,7 @@ async def server_status():
             "server_mode": server_config.is_server_mode(),
             "etrn_1c_enabled": server_config.is_etrn_1c_enabled(),
             "smtp_configured": server_config.is_smtp_configured(),
+            "mail_enabled": mailer.is_mail_enabled(),
             "notebook_enabled": server_config.is_notebook_configured(),
             "ml_remote_mode": server_config.is_ml_remote_mode(),
         },

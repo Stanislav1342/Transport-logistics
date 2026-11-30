@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ПУЛЬС — Транспортная логистика</title>
-  <link rel="stylesheet" href="/static/apt_waybills.css?v=2.16">
+  <link rel="stylesheet" href="/static/apt_waybills.css?v=2.17">
   <style>
     :root {
       --primary: #174ea6;
@@ -1143,7 +1143,7 @@
             <p>Единый корпоративный портал автоматизации транспортной логистики ФК «ПУЛЬС» (РЦ Черная Грязь)</p>
           </div>
           <span class="badge" id="portal-version-badge">
-            <span class="badge-dot"></span> Версия 2.16
+            <span class="badge-dot"></span> Версия 2.17
           </span>
         </div>
 
@@ -1376,10 +1376,7 @@
               <span>📁 Папка сохранения заявок:</span> <b id="ordersPathText">Загрузка...</b>
             </div>
 
-            <div style="margin-top: 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-              <button type="button" class="btn btn-outline" id="pullOrdersNotebookBtn" onclick="pullOrdersFromNotebook()">
-                📒 Подтянуть данные из Тетради
-              </button>
+            <div style="margin-top: 15px; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px;">
               <button class="btn btn-primary" id="processOrdersBtn" style="display:none;" onclick="uploadAndProcessOrders()">
                 ⚡ Сформировать заявки
               </button>
@@ -1482,7 +1479,7 @@
               <a id="btn-zip-download" class="btn btn-success" href="#">
                 <span>Скачать все графики (ZIP)</span>
               </a>
-              <button type="button" id="btn-thermo-send-email" class="btn btn-primary" onclick="openThermoSendModal()">
+              <button type="button" id="btn-thermo-send-email" class="btn btn-primary" style="display:none;" onclick="openThermoSendModal()">
                 <span>✉️ Отправить на приемку</span>
               </button>
             </div>
@@ -1518,56 +1515,15 @@
         <div class="page-header">
           <div>
             <h2>Отчет по подписанию ЭТРН</h2>
-            <p>Автоматическое сведение реестров ЭТРН, расчет среднего времени подписания перевозчиками и рассылка отчетов в Outlook</p>
+            <p>Сведение реестров ЭТРН и расчет среднего времени подписания перевозчиками по загруженным таблицам Excel</p>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-title">Параметры формирования отчета</div>
+          <div class="card-title">Загрузка таблиц Excel для формирования отчета</div>
 
-          <!-- Вкладки режимов -->
-          <div style="display: flex; gap: 10px; margin-bottom: 18px; border-bottom: 1px solid var(--border-light); padding-bottom: 12px;">
-            <button type="button" class="btn btn-primary btn-sm" id="tab-etrn-auto" onclick="switchEtrnMode('auto')">
-              Полный автосбор отчета
-            </button>
-            <button type="button" class="btn btn-outline btn-sm" id="tab-etrn-manual" onclick="switchEtrnMode('manual')">
-              Загрузка файлов вручную
-            </button>
-          </div>
-          <div id="etrn-server-mode-note" style="display:none; margin-bottom:14px; padding:10px 14px; border-radius:8px; background:rgba(37,99,235,0.08); border:1px solid rgba(37,99,235,0.22); font-size:13px; color:var(--text-main);">
-            Серверный режим: загрузите 3 файла выгрузки из 1С (ЭТРН 1с, Модель расчетов, Процент). Прямое подключение к базе 1С будет добавлено после выделения read-only доступа.
-          </div>
-
-          <!-- РЕЖИМ 1: Автосбор из 1С -->
-          <div id="etrn-pane-auto">
-            <div class="form-group">
-              <label>Период отгрузок ЭТРН (включительно):</label>
-              <div class="date-row">
-                <div>
-                  <span style="font-size:12px;color:var(--text-muted);">Дата с:</span>
-                  <input type="date" id="etrn-date-from">
-                </div>
-                <div>
-                  <span style="font-size:12px;color:var(--text-muted);">Дата по:</span>
-                  <input type="date" id="etrn-date-to">
-                </div>
-              </div>
-              <div class="presets">
-                <button type="button" class="btn-chip" onclick="setEtrnPreset('today')">Сегодня</button>
-                <button type="button" class="btn-chip" onclick="setEtrnPreset('yesterday')">Вчера</button>
-                <button type="button" class="btn-chip" onclick="setEtrnPreset('3days')">Последние 3 дня</button>
-                <button type="button" class="btn-chip" onclick="setEtrnPreset('7days')">Последние 7 дней</button>
-                <button type="button" class="btn-chip" onclick="setEtrnPreset('current_month')">Текущий месяц</button>
-              </div>
-            </div>
-
-            <button id="btn-etrn-start-auto" class="btn btn-primary" style="width:100%;padding:13px;" onclick="startEtrnAutoTask()">
-              <span>⚡ Сформировать отчет из 1С</span>
-            </button>
-          </div>
-
-          <!-- РЕЖИМ 2: Ручная загрузка 3 файлов -->
-          <div id="etrn-pane-manual" style="display: none;">
+          <!-- Загрузка 3 файлов -->
+          <div id="etrn-pane-manual" style="display: block;">
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 16px;">
               <div style="border: 1px dashed var(--border); padding: 12px; border-radius: 8px; background: #fafafa;">
                 <label style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 6px;">1. «ЭТРН 1с.xlsx»</label>
@@ -1634,9 +1590,6 @@
             <a id="btn-etrn-download" class="btn btn-primary" href="#" download style="text-decoration: none;">
               📥 Скачать отчет (.xlsx)
             </a>
-            <button class="btn btn-outline" style="border-color: #0284c7; color: #0284c7;" onclick="openEtrnSendModal()">
-              ✉️ Отправить отчет в Outlook
-            </button>
           </div>
         </div>
       </section>
@@ -2614,9 +2567,10 @@
 
     window.PORTAL_RUNTIME = {
       server_mode: false,
-      etrn_1c_enabled: true,
+      etrn_1c_enabled: false,
       smtp_configured: false,
-      notebook_enabled: true,
+      mail_enabled: false,
+      notebook_enabled: false,
       ml_remote_mode: false,
     };
 
@@ -2624,20 +2578,12 @@
       if (!data || typeof data !== 'object') return;
       window.PORTAL_RUNTIME = {
         server_mode: Boolean(data.server_mode),
-        etrn_1c_enabled: data.etrn_1c_enabled !== false,
+        etrn_1c_enabled: Boolean(data.etrn_1c_enabled),
         smtp_configured: Boolean(data.smtp_configured),
-        notebook_enabled: data.notebook_enabled !== false,
+        mail_enabled: Boolean(data.mail_enabled),
+        notebook_enabled: Boolean(data.notebook_enabled),
         ml_remote_mode: Boolean(data.ml_remote_mode),
       };
-      const tabAuto = document.getElementById('tab-etrn-auto');
-      const paneAuto = document.getElementById('etrn-pane-auto');
-      const serverNote = document.getElementById('etrn-server-mode-note');
-      if (window.PORTAL_RUNTIME.etrn_1c_enabled === false) {
-        if (tabAuto) tabAuto.style.display = 'none';
-        if (paneAuto) paneAuto.style.display = 'none';
-        if (serverNote) serverNote.style.display = 'block';
-        if (typeof switchEtrnMode === 'function') switchEtrnMode('manual');
-      }
     }
 
     async function checkPortalVersion() {
@@ -3960,7 +3906,7 @@
       }
 
       document.getElementById('resultCard').style.display = 'block';
-      document.getElementById('emailCard').style.display = 'block';
+      document.getElementById('emailCard').style.display = window.PORTAL_RUNTIME.mail_enabled ? 'block' : 'none';
       const directBtn = document.getElementById('directReloadBtn');
       if (directBtn) directBtn.style.display = 'inline-flex';
     }
@@ -4447,7 +4393,7 @@
       }
 
       document.getElementById('ordersResultCard').style.display = 'block';
-      document.getElementById('ordersEmailCard').style.display = 'block';
+      document.getElementById('ordersEmailCard').style.display = window.PORTAL_RUNTIME.mail_enabled ? 'block' : 'none';
     }
 
     async function pullOrdersFromNotebook() {
@@ -4800,6 +4746,7 @@
         const zipContainer = document.getElementById('zip-download-container');
         const zipBtn = document.getElementById('btn-zip-download');
         const emailBtn = document.getElementById('btn-thermo-send-email');
+        if (emailBtn) emailBtn.style.display = window.PORTAL_RUNTIME.mail_enabled ? 'inline-flex' : 'none';
 
         if (job.success_count > 0) {
           if (job.has_zip) {
@@ -5220,7 +5167,7 @@
       }
     }
   </script>
-  <script src="/static/apt_box_editor.js?v=2.16"></script>
-  <script src="/static/apt_waybills.js?v=2.16"></script>
+  <script src="/static/apt_box_editor.js?v=2.17"></script>
+  <script src="/static/apt_waybills.js?v=2.17"></script>
 </body>
 </html>

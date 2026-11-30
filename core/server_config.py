@@ -35,9 +35,20 @@ def get_web_exports_dir(base_dir: str) -> str:
     override = (os.environ.get("TASK_OUTPUT_DIR") or "").strip()
     if override:
         return os.path.abspath(os.path.expanduser(override))
-    if is_server_mode() or (os.environ.get("PORTAL_DATA_DIR") or "").strip():
-        return os.path.join(get_data_dir(base_dir), "web_exports")
-    return os.path.join(base_dir, "web_exports")
+    d = os.path.join(get_data_dir(base_dir), "web_exports")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def get_web_exports_ttl_days() -> int:
+    raw = (os.environ.get("WEB_EXPORTS_TTL_DAYS") or "").strip()
+    try:
+        val = int(raw)
+        if val >= 1:
+            return val
+    except ValueError:
+        pass
+    return 7
 
 
 def get_schedules_data_dir(base_dir: str) -> str:
@@ -93,11 +104,15 @@ def get_session_ttl_seconds() -> int:
 
 
 def is_etrn_1c_enabled() -> bool:
-    return _env_bool("ETRN_1C_AUTOMATION_ENABLED", default=not is_server_mode())
+    return False
 
 
 def is_smtp_configured() -> bool:
     return bool((os.environ.get("SMTP_HOST") or "").strip())
+
+
+def is_mail_enabled() -> bool:
+    return _env_bool("MAIL_SENDING_ENABLED", default=False) and is_smtp_configured()
 
 
 def is_ml_remote_mode() -> bool:
@@ -105,9 +120,4 @@ def is_ml_remote_mode() -> bool:
 
 
 def is_notebook_configured() -> bool:
-    explicit = (os.environ.get("ORDERS_NOTEBOOK_PATH") or "").strip()
-    if explicit:
-        return True
-    if is_server_mode():
-        return False
-    return bool((os.environ.get("NETWORK_BASE_DIR") or "").strip())
+    return False

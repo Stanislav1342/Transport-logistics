@@ -11,6 +11,7 @@ import base64
 import json
 import logging
 import os
+import shutil
 import sys
 import time
 
@@ -22,7 +23,10 @@ from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
-from webdriver_manager.chrome import ChromeDriverManager
+try:
+    from webdriver_manager.chrome import ChromeDriverManager
+except ImportError:
+    ChromeDriverManager = None
 
 try:
     from .cdp_driver import DirectCDPDriver
@@ -57,7 +61,25 @@ def _resolve_browser_path(config: Config) -> str:
     if config.browser_path_fallback and os.path.exists(config.browser_path_fallback):
         return config.browser_path_fallback
 
-    # 3. Для тестов на Mac
+    # 3. Для Linux / Docker-контейнера
+    if sys.platform.startswith("linux"):
+        env_browser = (os.environ.get("BROWSER_PATH") or "").strip()
+        if env_browser and os.path.exists(env_browser):
+            return env_browser
+        for candidate in (
+            "/usr/bin/chromium",
+            "/usr/bin/chromium-browser",
+            "/usr/bin/google-chrome",
+            "/usr/bin/google-chrome-stable",
+        ):
+            if os.path.exists(candidate):
+                return candidate
+        for name in ("chromium", "chromium-browser", "google-chrome"):
+            found = shutil.which(name)
+            if found:
+                return found
+
+    # 4. Для тестов на Mac
     if sys.platform == "darwin":
         mac_chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         if os.path.exists(mac_chrome):

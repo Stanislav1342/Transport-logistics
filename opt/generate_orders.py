@@ -47,40 +47,14 @@ RUSSIAN_MONTHS = [
 ]
 
 def get_orders_dir():
-    """
-    Возвращает путь к целевой папке 'Заявки'.
-    Приоритет: сетевая папка из NETWORK_BASE_DIR (подпапка 'Заявки').
-    Резерв: Рабочий стол / Заявки или локальная папка.
-    """
-    net_base = os.environ.get("NETWORK_BASE_DIR", "").strip()
-    if net_base:
-        network_base = os.path.join(net_base, "Заявки")
-        try:
-            drive = os.path.splitdrive(network_base)[0]
-            if drive and os.path.exists(drive + "\\"):
-                os.makedirs(network_base, exist_ok=True)
-                return network_base
-            elif os.path.exists(network_base):
-                return network_base
-        except Exception:
-            pass
-
-    user_home = os.path.expanduser("~")
-    desktop_candidates = [
-        os.path.join(user_home, "OneDrive", "Рабочий стол"),
-        os.path.join(user_home, "OneDrive", "Desktop"),
-        os.path.join(user_home, "Рабочий стол"),
-        os.path.join(user_home, "Desktop"),
-    ]
-    for d in desktop_candidates:
-        if os.path.exists(d):
-            folder = os.path.join(d, "Заявки")
-            os.makedirs(folder, exist_ok=True)
-            return folder
-
-    fallback = os.path.join(BASE_DIR, "Заявки")
-    os.makedirs(fallback, exist_ok=True)
-    return fallback
+    """Возвращает путь к целевой папке 'Заявки' внутри PORTAL_DATA_DIR/orders."""
+    try:
+        from core import server_config
+        return server_config.get_orders_data_dir(BASE_DIR)
+    except ImportError:
+        folder = os.path.join(BASE_DIR, "data", "orders")
+        os.makedirs(folder, exist_ok=True)
+        return folder
 
 def sanitize_filename(name: str) -> str:
     """Очищает строку от запрещенных символов в именах файлов ОС Windows и Mac"""

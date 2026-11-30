@@ -2347,40 +2347,15 @@ def preview_emails_console(all_trips, target_email):
 
 
 def get_schedules_dir():
-    """
-    Возвращает путь к папке 'Готовые недельные графики'.
-    Приоритет: сетевая папка из NETWORK_BASE_DIR (подпапка 'Готовые недельные графики').
-    Резерв: Рабочий стол / Готовые недельные графики
-    """
-    net_base = os.environ.get("NETWORK_BASE_DIR", "").strip()
-    if net_base:
-        network_base = os.path.join(net_base, "Готовые недельные графики")
-        try:
-            drive = os.path.splitdrive(network_base)[0]
-            if drive and os.path.exists(drive + "\\"):
-                os.makedirs(network_base, exist_ok=True)
-                return network_base
-            elif os.path.exists(network_base):
-                return network_base
-        except Exception:
-            pass
-
-    user_home = os.path.expanduser("~")
-    desktop_candidates = [
-        os.path.join(user_home, "OneDrive", "Рабочий стол"),
-        os.path.join(user_home, "OneDrive", "Desktop"),
-        os.path.join(user_home, "Рабочий стол"),
-        os.path.join(user_home, "Desktop"),
-    ]
-    for d in desktop_candidates:
-        if os.path.exists(d):
-            folder = os.path.join(d, "Готовые недельные графики")
-            os.makedirs(folder, exist_ok=True)
-            return folder
-
-    fallback = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Готовые недельные графики")
-    os.makedirs(fallback, exist_ok=True)
-    return fallback
+    """Возвращает путь к папке 'Готовые недельные графики' внутри PORTAL_DATA_DIR/schedules."""
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        from core import server_config
+        return server_config.get_schedules_data_dir(base_dir)
+    except ImportError:
+        fallback = os.path.join(base_dir, "data", "schedules")
+        os.makedirs(fallback, exist_ok=True)
+        return fallback
 
 if __name__ == '__main__':
     base_dir = os.path.dirname(os.path.abspath(__file__))

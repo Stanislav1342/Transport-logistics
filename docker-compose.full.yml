@@ -1,0 +1,50 @@
+services:
+  waybills-cpu:
+    build:
+      context: ../ML
+      dockerfile: Dockerfile
+    container_name: puls-waybills-cpu
+    restart: unless-stopped
+    environment:
+      INFERENCE_MODE: http
+      INFERENCE_BASE_URL: ${INFERENCE_BASE_URL:-http://host.docker.internal:8000}
+      INFERENCE_API_KEY: ${INFERENCE_API_KEY:-}
+      ML_API_TOKEN: ${ML_API_TOKEN:-change-me-internal-token}
+      REVIEW_DATA_DIR: /data
+      ALLOW_NON_LOOPBACK: "1"
+      MAX_PDF_PAGES: ${MAX_PDF_PAGES:-3500}
+      LARGE_PDF_POLICY: ${LARGE_PDF_POLICY:-reject}
+    volumes:
+      - waybills_data:/data
+    ports:
+      - "8765:8765"
+
+  portal:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: puls-portal
+    restart: unless-stopped
+    depends_on:
+      - waybills-cpu
+    environment:
+      SERVER_MODE: "1"
+      PORTAL_DATA_DIR: /data
+      ML_REMOTE_MODE: "1"
+      ML_ALLOWED_HOSTS: waybills-cpu,127.0.0.1,localhost
+      ML_SERVICE_URL: http://waybills-cpu:8765
+      ML_API_TOKEN: ${ML_API_TOKEN:-change-me-internal-token}
+      TRUST_PROXY_HEADERS: "1"
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8000}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-43200}
+      ADVANTUM_LOGIN: ${ADVANTUM_LOGIN:-}
+      ADVANTUM_PASSWORD: ${ADVANTUM_PASSWORD:-}
+      MAIL_SENDING_ENABLED: "0"
+    volumes:
+      - portal_data:/data
+    ports:
+      - "8000:8000"
+
+volumes:
+  portal_data:
+  waybills_data:

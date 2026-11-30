@@ -303,18 +303,16 @@ def _run_background_etrn_task(task_id: str, d_from: datetime, d_to: datetime, da
 
 @router.post(
     "/generate-task",
-    summary="Запустить фоновую автовыгрузку отчета по ЭТРН",
-    description="Ставит задачу в очередь фонового потока. Возвращает task_id для отслеживания статуса.",
+    summary="Автовыгрузка отчета по ЭТРН из 1С (отключена)",
 )
 async def generate_task(req: GenerateReportRequest):
-    if not _is_etrn_1c_enabled():
-        raise HTTPException(
-            status_code=status.HTTP_501_NOT_IMPLEMENTED,
-            detail=(
-                "Автовыгрузка из 1С отключена в серверном режиме. "
-                "Загрузите 3 файла Excel (ЭТРН, Модель расчетов, Процент) на вкладке «Загрузка файлов вручную»."
-            ),
-        )
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail=(
+            "Автовыгрузка из 1С отключена. "
+            "Загрузите 3 файла Excel (ЭТРН 1с, Модель расчетов, Процент) для сборки отчета."
+        ),
+    )
     try:
         d_from = service.parse_date(req.date_from)
         d_to = service.parse_date(req.date_to) if req.date_to else d_from
@@ -449,52 +447,18 @@ async def prepare_etrn_email(req: EtrnEmailRequest):
 
 @router.post(
     "/send-email",
-    summary="Отправить отчет через Outlook на сервере (fallback)",
+    summary="Отправить отчет через корпоративный SMTP (при включении)",
 )
 async def send_etrn_email(req: EtrnEmailRequest, request: Request):
-    if not _is_same_host_client(request):
-        return {
-            "status": "bridge_required",
-            "message": (
-                "Чтобы черновики и письма создавались в вашем личном Outlook (на вашем компьютере), "
-                "запустите на своем ПК помощник «outlook_bridge.py»."
-            ),
-        }
+    from core import mailer
 
+    if not mailer.is_mail_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=mailer.MAIL_DISABLED_MESSAGE,
+        )
     prep = await prepare_etrn_email(req)
     if prep.get("status") != "success":
         return prep
-
-    emails = prep.get("emails", [])
-    draft_mode = (req.mode == "draft")
-
-    try:
-        import pythoncom
-        import win32com.client as win32
-
-        pythoncom.CoInitialize()
-        outlook = win32.Dispatch("outlook.application")
-
-        for item in emails:
-            mail = outlook.CreateItem(0)
-            mail.To = item["to"]
-            if item.get("cc"):
-                mail.CC = item["cc"]
-            mail.Subject = item["subject"]
-            mail.HTMLBody = item["html_body"]
-            for att in item.get("attachments", []):
-                fpath = att.get("network_path")
-                if fpath and os.path.exists(fpath):
-                    mail.Attachments.Add(os.path.abspath(fpath))
-            if draft_mode:
-                mail.Save()
-            else:
-                mail.Send()
-
-        action_text = "сохранен в Черновиках вашего Outlook" if draft_mode else "отправлен с вашей почты Outlook"
-        return {
-            "status": "success",
-            "message": f"Отчет ЭТРН успешно {action_text}!",
-        }
-    except Exception as e:
-        return {"status": "error", "message": f"Ошибка Outlook: {str(e)}"}
+    res = mailer.send_emails_via_smtp(prep.get("emails", []))
+    return {"status": "success", "message": f"Отправлено писем: {res['sent']}", **res}

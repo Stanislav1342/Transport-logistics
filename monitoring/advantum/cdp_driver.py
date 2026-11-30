@@ -594,6 +594,10 @@ class DirectCDPDriver:
                 "--disable-dev-shm-usage",
                 "--window-size=1920,1080",
             ])
+        if sys.platform.startswith("linux") or os.environ.get("SERVER_MODE", "").strip().lower() in ("1", "true", "yes", "on"):
+            for flag in ("--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-software-rasterizer"):
+                if flag not in cmd:
+                    cmd.append(flag)
         if extra_args:
             cmd.extend(extra_args)
         cmd.append("about:blank")

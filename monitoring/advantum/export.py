@@ -612,7 +612,11 @@ def _lookup_indexed_shipment(ml: str, index: dict[str, dict[str, Any]]) -> dict[
 
 _GLOBAL_ADVANTUM_API_SEMAPHORE = threading.Semaphore(4)
 _PORTAL_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SHIPMENTS_CACHE_DB_PATH = os.path.join(_PORTAL_ROOT, "data", "advantum_shipments_cache.db")
+try:
+    from core import server_config as _server_config
+    SHIPMENTS_CACHE_DB_PATH = _server_config.get_advantum_cache_db_path(_PORTAL_ROOT)
+except ImportError:
+    SHIPMENTS_CACHE_DB_PATH = os.path.join(_PORTAL_ROOT, "data", "advantum_shipments_cache.db")
 _LEGACY_CACHE_DB_PATH = os.path.join(_PORTAL_ROOT, "advantum_shipments_cache.db")
 if os.path.isfile(_LEGACY_CACHE_DB_PATH) and not os.path.exists(SHIPMENTS_CACHE_DB_PATH):
     try:
