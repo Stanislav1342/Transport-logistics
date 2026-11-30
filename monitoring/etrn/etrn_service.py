@@ -24,11 +24,9 @@ from typing import Any, BinaryIO, Callable, Dict, Optional, Tuple, Union
 try:
     from .config import Config, get_config
     from .etrn_optimizer import process_and_style_etrn
-    from .onec_exporter import BaseOneCExporter, get_onec_exporter
 except ImportError:
     from config import Config, get_config
     from etrn_optimizer import process_and_style_etrn
-    from onec_exporter import BaseOneCExporter, get_onec_exporter
 
 
 ProgressCallback = Callable[[int, str], None]
@@ -37,16 +35,16 @@ ProgressCallback = Callable[[int, str], None]
 class EtrnService:
     """Единый сервис генерации и обработки отчетов ЭТРН."""
 
-    def __init__(self, cfg: Optional[Config] = None, exporter: Optional[BaseOneCExporter] = None):
+    def __init__(self, cfg: Optional[Config] = None, exporter: Optional[Any] = None):
         self.cfg = cfg or get_config()
         self._exporter = exporter
 
     @property
-    def exporter(self) -> BaseOneCExporter:
-        """Ленивая инициализация экспортера 1С."""
-        if self._exporter is None:
-            self._exporter = get_onec_exporter(self.cfg)
-        return self._exporter
+    def exporter(self) -> Any:
+        """Автовыгрузка из 1С отключена."""
+        if self._exporter is not None:
+            return self._exporter
+        raise RuntimeError("Автовыгрузка из 1С отключена. Используйте загрузку 3 Excel-файлов.")
 
     # -------------------------------------------------------------------------
     # 1. Работа с датами и именами файлов
