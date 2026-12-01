@@ -1609,6 +1609,34 @@ def create_ml_router(check_auth_fn: Callable[..., dict[str, Any]]) -> APIRouter:
             json_body={"include_exported": bool(payload.get("include_exported", False))},
             timeout=120.0,
         )
-        return JSONResponse(status_code=resp.status_code, content=resp.json())
+        data = resp.json()
+        if isinstance(data, dict):
+            raw_zip = data.get("export_zip_name") or data.get("export_zip") or ""
+            zip_name = os.path.basename(str(raw_zip).replace("\\", "/")).strip()
+            data.pop("export_zip", None)
+            data.pop("export_dir", None)
+            if zip_name and zip_name.endswith(".zip") and SAFE_FILENAME_RE.match(zip_name):
+                data["export_zip_name"] = zip_name
+                data["download_url"] = f"/api/ml/admin/exports/{zip_name}"
+        return JSONResponse(status_code=resp.status_code, content=data)
+
+    @router.get("/api/ml/admin/exports/{filename}")
+    async def ml_admin_download_export_zip(request: Request, filename: str):
+        check_auth_fn(request, require_admin=True)
+        fname = _validate_filename(filename, "filename")
+        if not fname.lower().endswith(".zip"):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Допустимы только .zip архивы.")
+        resp = await asyncio.to_thread(
+            _upstream_request,
+            "GET",
+            f"/api/ml/admin/exports/{fname}",
+            timeout=120.0,
+            stream=True,
+        )
+        return _stream_upstream_response(
+            resp,
+            default_media_type="application/zip",
+            content_disposition=f'attachment; filename="{fname}"',
+        )
 
     return router

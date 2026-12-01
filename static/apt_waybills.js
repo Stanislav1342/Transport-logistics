@@ -2956,15 +2956,49 @@
       if (resBox) {
         resBox.style.display = 'block';
         if (res.exported_pages > 0) {
-          const pathLine = res.export_zip
-            ? `ZIP-архив: <code>${escapeHtml(res.export_zip)}</code>`
-            : `Папка: <code>${escapeHtml(res.export_dir || '')}</code>`;
+          const zipName = res.export_zip_name || (res.export_zip ? String(res.export_zip).replace(/\\/g, '/').split('/').pop() : '');
+          const downloadUrl = res.download_url || (zipName ? `/api/ml/admin/exports/${encodeURIComponent(zipName)}` : '');
+          const downloadHtml = downloadUrl
+            ? `<div style="margin-top:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                 <button type="button" class="btn btn-primary btn-sm" id="apt-q-download-export-zip">📥 Скачать ZIP-архив (${escapeHtml(zipName)})</button>
+               </div>`
+            : '';
           resBox.innerHTML = `
             <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:12px 16px; color:#166534; font-size:13.5px;">
-              <b>Выгрузка завершена.</b> Страниц: <b>${Number(res.exported_pages)}</b>, кропов цифр: <b>${Number(res.exported_crops || 0)}</b>.<br>
-              <span style="font-size:12.5px;">${pathLine}</span>
+              <b>Выгрузка завершена.</b> Страниц: <b>${Number(res.exported_pages)}</b>, кропов цифр: <b>${Number(res.exported_crops || 0)}</b>.
+              ${downloadHtml}
             </div>
           `;
+          const dlBtn = $('apt-q-download-export-zip');
+          if (dlBtn && downloadUrl) {
+            dlBtn.addEventListener('click', async () => {
+              const origText = dlBtn.textContent;
+              dlBtn.disabled = true;
+              dlBtn.textContent = 'Скачивание...';
+              try {
+                const r = await fetch(downloadUrl, { headers: authHeaders(), cache: 'no-store' });
+                if (!r.ok) {
+                  let errMsg = `HTTP ${r.status}`;
+                  try { const d = await r.json(); errMsg = d.detail || d.error || errMsg; } catch (_) {}
+                  throw new Error(errMsg);
+                }
+                const blob = await r.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = zipName || 'dataset.zip';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+              } catch (e) {
+                alert('Не удалось скачать архив: ' + e.message);
+              } finally {
+                dlBtn.disabled = false;
+                dlBtn.textContent = origText;
+              }
+            });
+          }
         } else {
           resBox.innerHTML = `
             <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px 16px; font-size:13.5px;">

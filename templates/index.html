@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ПУЛЬС — Транспортная логистика</title>
-  <link rel="stylesheet" href="/static/apt_waybills.css?v=2.18">
+  <link rel="stylesheet" href="/static/apt_waybills.css?v=2.19">
   <style>
     :root {
       --primary: #174ea6;
@@ -1143,7 +1143,7 @@
             <p>Единый корпоративный портал автоматизации транспортной логистики ФК «ПУЛЬС» (РЦ Черная Грязь)</p>
           </div>
           <span class="badge" id="portal-version-badge">
-            <span class="badge-dot"></span> Версия 2.18
+            <span class="badge-dot"></span> Версия 2.19
           </span>
         </div>
 
@@ -1238,14 +1238,7 @@
               </div>
             </div>
 
-            <div class="path-badge" id="schedulesPathBadge">
-              <span>📁 Папка сохранения:</span> <b id="schedulesPathText">Загрузка...</b>
-            </div>
-
-            <div style="margin-top: 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-              <button class="btn btn-outline" onclick="openFileSelectModal()">
-                📂 Выбрать готовый график из папки...
-              </button>
+            <div style="margin-top: 15px; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px;">
               <button class="btn btn-primary" id="processBtn" style="display:none;" onclick="uploadAndProcess()">
                 ⚡ Обработать файл
               </button>
@@ -1370,10 +1363,6 @@
                   <button type="button" class="dropzone-clear-btn" aria-label="Убрать выбранный файл реестра" onclick="clearDropzoneFile('orders')">✕</button>
                 </div>
               </div>
-            </div>
-
-            <div class="path-badge" id="ordersPathBadge">
-              <span>📁 Папка сохранения заявок:</span> <b id="ordersPathText">Загрузка...</b>
             </div>
 
             <div style="margin-top: 15px; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px;">
@@ -3808,22 +3797,7 @@
     let currentSendTarget = null;
 
     async function loadStorageInfo() {
-      try {
-        const resp = await fetch('/api/storage-info', { headers: authHeaders() });
-        if (!resp.ok) return;
-        const data = await resp.json();
-        if (data) {
-          const schText = document.getElementById('schedulesPathText');
-          if (schText) schText.innerText = data.schedules_dir;
-          const schActive = document.getElementById('schedulesActiveFolderLabel');
-          if (schActive) schActive.innerHTML = 'Папка: <b>' + data.schedules_dir + '</b>';
-          const ordText = document.getElementById('ordersPathText');
-          if (ordText) ordText.innerText = data.orders_dir;
-
-          if (data.schedules_is_network) document.getElementById('schedulesPathBadge').classList.add('network');
-          if (data.orders_is_network) document.getElementById('ordersPathBadge').classList.add('network');
-        }
-      } catch (e) {}
+      // Локальные серверные пути в UI не отображаются
     }
 
     function formatDateYMD(dt) {
@@ -4354,9 +4328,8 @@
       document.getElementById('statOrdersDocsCount').innerText = data.orders.length + ' Word + 1 Excel';
 
       const savedFolder = document.getElementById('ordersSavedFolderLabel');
-      if (savedFolder && data.output_dir) {
-        savedFolder.innerHTML = 'Папка: <b>' + data.output_dir + '</b>'
-          + (data.source_filename ? ` · Источник: <b>${data.source_filename}</b>` : '');
+      if (savedFolder) {
+        savedFolder.innerHTML = data.source_filename ? `Источник: <b>${data.source_filename}</b>` : '';
       }
 
       const tbody = document.getElementById('ordersTableBody');
@@ -5167,7 +5140,7 @@
       }
     }
   </script>
-  <script src="/static/apt_box_editor.js?v=2.18"></script>
-  <script src="/static/apt_waybills.js?v=2.18"></script>
+  <script src="/static/apt_box_editor.js?v=2.19"></script>
+  <script src="/static/apt_waybills.js?v=2.19"></script>
 </body>
 </html>
