@@ -384,10 +384,24 @@ async def download_task_result(task_id: str):
 
     filename = task.get("filename", os.path.basename(file_path))
 
-    return FileResponse(
-        path=file_path,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        filename=filename,
+    import io
+    import urllib.parse
+    import zipfile
+    from fastapi.responses import Response
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.write(file_path, arcname=os.path.basename(filename))
+    zip_stem = os.path.splitext(os.path.basename(filename))[0]
+    zip_name = f"{zip_stem}.zip"
+    quoted = urllib.parse.quote(zip_name)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f"attachment; filename=\"etrn_report.zip\"; filename*=UTF-8''{quoted}",
+            "Cache-Control": "no-store",
+        },
     )
 
 

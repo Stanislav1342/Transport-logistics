@@ -543,13 +543,13 @@
     const proc = statusData.processed_pages ?? 0;
     const tot = statusData.total_pages ?? 0;
     const stageLabels = {
-      queued: 'Постановка в очередь...',
-      init: 'Инициализация и загрузка моделей...',
-      render: 'Рендер страниц PDF...',
-      detect: 'Детекция окон, печатей и подписей...',
-      analyze: 'OCR и проверка правил окон...',
-      done: 'Анализ завершён',
-      error: 'Ошибка анализа',
+      queued: 'Подготовка к проверке...',
+      init: 'Подготовка к проверке...',
+      render: 'Проверка маршрутных листов',
+      detect: 'Проверка маршрутных листов',
+      analyze: 'Проверка маршрутных листов',
+      done: 'Проверка завершена',
+      error: 'Ошибка проверки',
     };
     const txt = $('apt-progress-text');
     if (txt) {
@@ -558,7 +558,7 @@
         ? `Файл ${statusData.current_file_idx || 1} из ${filesTot}${statusData.current_filename ? ` (${statusData.current_filename})` : ''} · `
         : '';
       const pagePart = tot > 0 ? ` (${proc} из ${tot} стр.)` : '';
-      txt.textContent = `${filePrefix}${stageLabels[stage] || stage}${pagePart} — ${pct}%`;
+      txt.textContent = `${filePrefix}${stageLabels[stage] || 'Проверка маршрутных листов'}${pagePart} — ${pct}%`;
     }
 
     const errBox = $('apt-progress-error');
@@ -825,13 +825,12 @@
     const cards = [
       { label: 'Всего МЛ', value: s.total_waybills ?? 0, cls: 'is-primary' },
       { label: 'Страниц', value: s.total_pages ?? 0, cls: '' },
-      { label: 'Время проверки', value: durSec !== null ? formatDurationRu(durSec) : '—', cls: '' },
+      { label: 'Время проверки', value: durSec !== null ? formatDurationRu(durSec) : '—', cls: 'is-duration' },
       { label: 'С ошибками (модель)', value: s.error_pages ?? 0, cls: 'is-danger' },
       { label: 'Ожидают проверки', value: s.pending_pages ?? 0, cls: (s.pending_pages ?? 0) > 0 ? 'is-danger' : 'is-success' },
       { label: 'Подтверждено ошибок', value: s.confirmed_error_pages ?? 0, cls: '' },
       { label: 'Принято (ошибки нет)', value: s.dismissed_clean_pages ?? 0, cls: 'is-success' },
       { label: 'Исправлено в норму', value: s.fixed_clean_pages ?? 0, cls: 'is-success' },
-      { label: 'В дообучении', value: s.quarantined_pages ?? 0, cls: 'is-primary' },
     ];
 
     grid.innerHTML = cards.map(c => `

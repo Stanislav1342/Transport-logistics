@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ПУЛЬС — Транспортная логистика</title>
-  <link rel="stylesheet" href="/static/apt_waybills.css?v=3.0">
+  <link rel="stylesheet" href="/static/apt_waybills.css?v=3.1">
   <style>
     :root {
       --primary: #174ea6;
@@ -1143,7 +1143,7 @@
             <p>Единый корпоративный портал автоматизации транспортной логистики ФК «ПУЛЬС» (РЦ Черная Грязь)</p>
           </div>
           <span class="badge" id="portal-version-badge">
-            <span class="badge-dot"></span> Версия 3.0
+            <span class="badge-dot"></span> Версия 3.1
           </span>
         </div>
 
@@ -1519,21 +1519,36 @@
           <!-- Загрузка 3 файлов -->
           <div id="etrn-pane-manual" style="display: block;">
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 16px;">
-              <div class="etrn-dropzone" data-input-id="etrn-file-1" style="border: 2px dashed var(--border); padding: 16px 14px; border-radius: 10px; background: #fafafa; cursor: pointer; transition: all 0.15s ease;">
-                <label for="etrn-file-1" style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 6px; cursor: pointer;">1. «ЭТРН 1с.xlsx»</label>
-                <div class="etrn-dz-hint" id="etrn-file-1-status" style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Перетащите файл сюда или нажмите для выбора</div>
-                <input type="file" id="etrn-file-1" accept=".xlsx,.csv" class="form-control" style="font-size: 12px;">
-              </div>
-              <div class="etrn-dropzone" data-input-id="etrn-file-2" style="border: 2px dashed var(--border); padding: 16px 14px; border-radius: 10px; background: #fafafa; cursor: pointer; transition: all 0.15s ease;">
-                <label for="etrn-file-2" style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 6px; cursor: pointer;">2. «Модель расчетов.xlsx»</label>
-                <div class="etrn-dz-hint" id="etrn-file-2-status" style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Перетащите файл сюда или нажмите для выбора</div>
-                <input type="file" id="etrn-file-2" accept=".xlsx" class="form-control" style="font-size: 12px;">
-              </div>
-              <div class="etrn-dropzone" data-input-id="etrn-file-3" style="border: 2px dashed var(--border); padding: 16px 14px; border-radius: 10px; background: #fafafa; cursor: pointer; transition: all 0.15s ease;">
-                <label for="etrn-file-3" style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 6px; cursor: pointer;">3. «Процент.xlsx»</label>
-                <div class="etrn-dz-hint" id="etrn-file-3-status" style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Перетащите файл сюда или нажмите для выбора</div>
-                <input type="file" id="etrn-file-3" accept=".xlsx" class="form-control" style="font-size: 12px;">
-              </div>
+              <label for="etrn-file-1" class="etrn-dropzone" data-input-id="etrn-file-1" style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 118px; border: 2px dashed var(--border); padding: 18px 14px; border-radius: 12px; background: #fafafa; cursor: pointer; transition: all 0.15s ease;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary); margin-bottom: 8px;" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <div style="font-weight: 700; font-size: 13.5px; margin-bottom: 4px;">1. «ЭТРН 1с.xlsx»</div>
+                <div class="etrn-dz-hint" id="etrn-file-1-status" style="font-size: 12px; color: var(--text-muted);">Перетащите файл сюда или нажмите для выбора</div>
+                <input type="file" id="etrn-file-1" accept=".xlsx,.csv" class="visually-hidden">
+              </label>
+              <label for="etrn-file-2" class="etrn-dropzone" data-input-id="etrn-file-2" style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 118px; border: 2px dashed var(--border); padding: 18px 14px; border-radius: 12px; background: #fafafa; cursor: pointer; transition: all 0.15s ease;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary); margin-bottom: 8px;" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <div style="font-weight: 700; font-size: 13.5px; margin-bottom: 4px;">2. «Модель расчетов.xlsx»</div>
+                <div class="etrn-dz-hint" id="etrn-file-2-status" style="font-size: 12px; color: var(--text-muted);">Перетащите файл сюда или нажмите для выбора</div>
+                <input type="file" id="etrn-file-2" accept=".xlsx" class="visually-hidden">
+              </label>
+              <label for="etrn-file-3" class="etrn-dropzone" data-input-id="etrn-file-3" style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 118px; border: 2px dashed var(--border); padding: 18px 14px; border-radius: 12px; background: #fafafa; cursor: pointer; transition: all 0.15s ease;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary); margin-bottom: 8px;" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <div style="font-weight: 700; font-size: 13.5px; margin-bottom: 4px;">3. «Процент.xlsx»</div>
+                <div class="etrn-dz-hint" id="etrn-file-3-status" style="font-size: 12px; color: var(--text-muted);">Перетащите файл сюда или нажмите для выбора</div>
+                <input type="file" id="etrn-file-3" accept=".xlsx" class="visually-hidden">
+              </label>
             </div>
 
             <div class="form-group" style="margin-bottom: 16px;">
@@ -1585,7 +1600,7 @@
 
           <div style="display: flex; gap: 12px; flex-wrap: wrap;">
             <button type="button" id="btn-etrn-download" class="btn btn-primary" onclick="downloadEtrnReport(this)">
-              📥 Скачать отчет (.xlsx)
+              📥 Скачать отчет (ZIP)
             </button>
           </div>
         </div>
@@ -1937,16 +1952,11 @@
         </div>
 
         <div class="card apt-progress-card" id="apt-progress-card" style="display: none;">
-          <div class="card-title">Выполняется ML-анализ маршрутных листов</div>
-          <div class="apt-stepper">
-            <div class="apt-step" id="apt-step-render"><span>1.</span> <span>Рендер PDF</span></div>
-            <div class="apt-step" id="apt-step-detect"><span>2.</span> <span>Детекция объектов</span></div>
-            <div class="apt-step" id="apt-step-analyze"><span>3.</span> <span>Проверка окон и цифр</span></div>
-          </div>
+          <div class="card-title">Выполняется проверка маршрутных листов</div>
           <div class="apt-progress-track">
             <div class="apt-progress-fill" id="apt-progress-fill"></div>
           </div>
-          <div style="margin-top:8px; font-size:13px; font-weight:600; color:var(--primary);" id="apt-progress-text">Запуск...</div>
+          <div style="margin-top:8px; font-size:13px; font-weight:600; color:var(--primary);" id="apt-progress-text">Подготовка к проверке... — 0%</div>
           <div id="apt-progress-error" style="display:none; margin-top:10px; padding:10px 14px; border-radius:8px; background:var(--error-bg); color:var(--error); font-size:13px; font-weight:600;"></div>
         </div>
 
@@ -5053,6 +5063,25 @@
       formData.append('date_label', date_label);
       formData.append('as_json', 'true');
 
+      const progCard = document.getElementById('etrn-progress-card');
+      const progBar = document.getElementById('etrn-progress-bar');
+      const progDesc = document.getElementById('etrn-progress-desc');
+      const rCardEl = document.getElementById('etrn-result-card');
+      if (rCardEl) rCardEl.style.display = 'none';
+      let etrnPct = 10;
+      const setEtrnProg = (pct, text) => {
+        etrnPct = pct;
+        if (progCard) progCard.style.display = 'block';
+        if (progBar) progBar.style.width = `${pct}%`;
+        if (progDesc) progDesc.textContent = `${text} — ${pct}%`;
+      };
+      setEtrnProg(15, 'Загрузка файлов на сервер...');
+      const etrnTimer = setInterval(() => {
+        if (etrnPct < 88) {
+          setEtrnProg(Math.min(88, etrnPct + 9), 'Сведение таблиц и расчёт отчёта ЭТРН...');
+        }
+      }, 350);
+
       try {
         const resp = await fetch('/api/etrn/process-files', {
           method: 'POST',
@@ -5063,24 +5092,31 @@
         if (!resp.ok) {
           throw new Error(data.detail || 'Ошибка при обработке файлов');
         }
+        clearInterval(etrnTimer);
+        setEtrnProg(100, 'Отчёт ЭТРН сформирован');
 
         currentEtrnTaskId = data.task_id;
         currentEtrnFilename = data.filename;
         currentEtrnDateLabel = data.date_label || date_label;
+        const zipStem = String(currentEtrnFilename || 'ЭТРН_Отчет').replace(/\.xlsx$/i, '');
+        const zipFilename = `${zipStem}.zip`;
 
         const rCard = document.getElementById('etrn-result-card');
         const details = document.getElementById('etrnResultDetails');
         const dlBtn = document.getElementById('btn-etrn-download');
 
-        details.innerHTML = `Файл: <b>${currentEtrnFilename}</b> &bull; Период: <b>${currentEtrnDateLabel}</b> &bull; Сформирован мгновенно из 3 файлов`;
+        details.innerHTML = `Архив: <b>${zipFilename}</b> &bull; Период: <b>${currentEtrnDateLabel}</b>`;
         if (dlBtn) {
           dlBtn.dataset.downloadUrl = `/api/etrn/download/${encodeURIComponent(data.task_id)}`;
-          dlBtn.dataset.downloadFilename = currentEtrnFilename || 'ЭТРН_Отчет.xlsx';
+          dlBtn.dataset.downloadFilename = zipFilename;
         }
-        rCard.style.display = 'block';
-
-        alert('✅ Отчет ЭТРН успешно собран!');
+        setTimeout(() => {
+          if (progCard) progCard.style.display = 'none';
+          if (rCard) rCard.style.display = 'block';
+        }, 300);
       } catch (err) {
+        clearInterval(etrnTimer);
+        if (progCard) progCard.style.display = 'none';
         alert('Ошибка: ' + err.message);
       } finally {
         btn.disabled = false;
@@ -5246,7 +5282,7 @@
       }
     }
   </script>
-  <script src="/static/apt_box_editor.js?v=3.0"></script>
-  <script src="/static/apt_waybills.js?v=3.0"></script>
+  <script src="/static/apt_box_editor.js?v=3.1"></script>
+  <script src="/static/apt_waybills.js?v=3.1"></script>
 </body>
 </html>
