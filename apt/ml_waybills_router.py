@@ -1633,10 +1633,35 @@ def create_ml_router(check_auth_fn: Callable[..., dict[str, Any]]) -> APIRouter:
             timeout=120.0,
             stream=True,
         )
-        return _stream_upstream_response(
-            resp,
-            default_media_type="application/zip",
-            content_disposition=f'attachment; filename="{fname}"',
+        headers: dict[str, str] = {
+            "Content-Disposition": f'attachment; filename="{fname}"',
+            "Cache-Control": "no-store",
+        }
+        cl = resp.headers.get("Content-Length")
+        if cl:
+            headers["Content-Length"] = cl
+
+        def _stream_chunks():
+            owned_sess = getattr(resp, "_owned_session", None)
+            try:
+                for chunk in resp.iter_content(chunk_size=65536):
+                    if chunk:
+                        yield chunk
+            finally:
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+                if owned_sess is not None:
+                    try:
+                        owned_sess.close()
+                    except Exception:
+                        pass
+
+        return StreamingResponse(
+            _stream_chunks(),
+            media_type="application/zip",
+            headers=headers,
         )
 
     return router

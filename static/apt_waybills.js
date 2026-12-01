@@ -576,6 +576,8 @@
     if (!state.selectedFiles.length || state.uploading) return;
     stopPolling();
     state.uploading = true;
+    state.checkStartedAtMs = Date.now();
+    state.checkElapsedBySession = state.checkElapsedBySession || {};
     updateDropzoneUI();
 
     const errBox = $('apt-progress-error');
@@ -648,6 +650,11 @@
         renderProgress(st);
         if (st.status === 'ready') {
           stopPolling();
+          if (state.checkStartedAtMs) {
+            state.checkElapsedBySession = state.checkElapsedBySession || {};
+            state.checkElapsedBySession[sessionId] = Math.max(0.1, (Date.now() - state.checkStartedAtMs) / 1000);
+            state.checkStartedAtMs = null;
+          }
           const card = $('apt-progress-card');
           if (card) card.style.display = 'none';
           await loadFullSession(sessionId);
@@ -783,14 +790,42 @@
     updateReviewAreaVisibility();
   }
 
+  function formatDurationRu(sec) {
+    const total = Math.round(Number(sec));
+    if (!Number.isFinite(total) || total < 0) return '—';
+    if (total < 60) return `${total} сек`;
+    const mins = Math.floor(total / 60);
+    const rem = total % 60;
+    return rem > 0 ? `${mins} мин ${rem} сек` : `${mins} мин`;
+  }
+
+  function getSessionCheckDurationSec() {
+    const sess = state.session;
+    if (!sess) return null;
+    const direct = Number(sess.elapsed_sec ?? sess.processing_time_sec ?? sess.duration_sec);
+    if (Number.isFinite(direct) && direct >= 0) return direct;
+    const cached = state.checkElapsedBySession && state.checkElapsedBySession[sess.session_id];
+    if (Number.isFinite(cached) && cached >= 0) return cached;
+    if (sess.created_at && (sess.finished_at || sess.updated_at)) {
+      const t0 = Date.parse(sess.created_at);
+      const t1 = Date.parse(sess.finished_at || sess.updated_at);
+      if (Number.isFinite(t0) && Number.isFinite(t1) && t1 >= t0) {
+        return (t1 - t0) / 1000;
+      }
+    }
+    return null;
+  }
+
   function renderSessionSummary() {
     const s = state.session.summary || {};
     const grid = $('apt-kpi-grid');
     if (!grid) return;
 
+    const durSec = getSessionCheckDurationSec();
     const cards = [
       { label: 'Всего МЛ', value: s.total_waybills ?? 0, cls: 'is-primary' },
       { label: 'Страниц', value: s.total_pages ?? 0, cls: '' },
+      { label: 'Время проверки', value: durSec !== null ? formatDurationRu(durSec) : '—', cls: '' },
       { label: 'С ошибками (модель)', value: s.error_pages ?? 0, cls: 'is-danger' },
       { label: 'Ожидают проверки', value: s.pending_pages ?? 0, cls: (s.pending_pages ?? 0) > 0 ? 'is-danger' : 'is-success' },
       { label: 'Подтверждено ошибок', value: s.confirmed_error_pages ?? 0, cls: '' },
@@ -2610,17 +2645,48 @@
     const reviewView = $('apt-q-review-view');
     if (reviewView) reviewView.hidden = true;
     if (listView) listView.hidden = false;
-    state.qReview = { item: null, order: [], winIdx: null, img: null, imgKey: null };
+    state.qReview = { item: null, order: [], winIdx: null, img: null, imgKey: null, history: [] };
     revokeUrlPool(state.quarantineUrls);
     loadQuarantineList();
   }
 
-  async function openQuarantineReview(itemId, order = null) {
+  function pushQuarantineHistory() {
+    const cur = state.qReview && state.qReview.item;
+    if (!cur || !cur.item_id) return;
+    if (!Array.isArray(state.qReview.history)) state.qReview.history = [];
+    const entry = { itemId: cur.item_id, winIdx: state.qReview.winIdx };
+    const last = state.qReview.history[state.qReview.history.length - 1];
+    if (!last || last.itemId !== entry.itemId || last.winIdx !== entry.winIdx) {
+      state.qReview.history.push(entry);
+      if (state.qReview.history.length > 50) state.qReview.history.shift();
+    }
+  }
+
+  async function goToPrevQuarantineWindow() {
+    if (!confirmLeaveAdminEdit()) return;
+    const hist = state.qReview && Array.isArray(state.qReview.history) ? state.qReview.history : [];
+    if (!hist.length) return;
+    const prev = hist.pop();
+    if (state.qReview.item && state.qReview.item.item_id === prev.itemId) {
+      state.qReview.winIdx = prev.winIdx;
+      renderQuarantineReview();
+      loadAndDrawQuarantineWindowImage();
+    } else {
+      await openQuarantineReview(prev.itemId, null, { pushHistory: false, targetWinIdx: prev.winIdx });
+    }
+  }
+
+  async function openQuarantineReview(itemId, order = null, opts = {}) {
     const listView = $('apt-q-list-view');
     const reviewView = $('apt-q-review-view');
     if (!reviewView || !itemId) return;
     if (!confirmLeaveAdminEdit()) return;
 
+    if (opts.pushHistory && state.qReview.item) {
+      pushQuarantineHistory();
+    } else if (!Array.isArray(state.qReview.history)) {
+      state.qReview.history = [];
+    }
     if (Array.isArray(order) && order.length > 0) {
       state.qReview.order = [...order];
     }
@@ -2639,7 +2705,11 @@
       const item = await apiJson(`/api/ml/admin/quarantine/${encodeURIComponent(itemId)}`);
       state.qReview.item = item;
       const wins = getQuarantineReviewWindows(item);
-      state.qReview.winIdx = wins.length > 0 ? wins[0].window_idx : null;
+      if (opts.targetWinIdx !== undefined && opts.targetWinIdx !== null && wins.some(w => w.window_idx === opts.targetWinIdx)) {
+        state.qReview.winIdx = opts.targetWinIdx;
+      } else {
+        state.qReview.winIdx = wins.length > 0 ? wins[0].window_idx : null;
+      }
       renderQuarantineReview();
       loadAndDrawQuarantineWindowImage();
     } catch (err) {
@@ -2729,6 +2799,12 @@
     const curWin = getCurrentQuarantineWindow();
     if (curWin) state.qReview.winIdx = curWin.window_idx;
 
+    const prevBtn = $('apt-q-prev-btn');
+    if (prevBtn) {
+      const hasHist = Array.isArray(state.qReview.history) && state.qReview.history.length > 0;
+      prevBtn.disabled = !hasHist;
+    }
+
     if (tabsBox) {
       tabsBox.innerHTML = wins.map(w => {
         const errCnt = (w.errors || []).length;
@@ -2740,7 +2816,9 @@
       tabsBox.querySelectorAll('[data-q-win]').forEach(btn => {
         btn.addEventListener('click', () => {
           if (!confirmLeaveAdminEdit()) return;
-          state.qReview.winIdx = Number(btn.getAttribute('data-q-win'));
+          const nextIdx = Number(btn.getAttribute('data-q-win'));
+          if (nextIdx !== state.qReview.winIdx) pushQuarantineHistory();
+          state.qReview.winIdx = nextIdx;
           renderQuarantineReview();
           loadAndDrawQuarantineWindowImage();
         });
@@ -2923,7 +3001,7 @@
       }
 
       if (nextId) {
-        await openQuarantineReview(nextId, order);
+        await openQuarantineReview(nextId, order, { pushHistory: true });
       } else {
         closeQuarantineReview(true);
         const doneBox = $('apt-q-review-done');
@@ -3247,6 +3325,7 @@
       openQuarantineReview(state.qItems[0].item_id, state.qItems.map(i => i.item_id));
     });
     $('apt-q-back-btn')?.addEventListener('click', () => closeQuarantineReview(false));
+    $('apt-q-prev-btn')?.addEventListener('click', goToPrevQuarantineWindow);
     $('apt-q-edit-btn')?.addEventListener('click', () => {
       state.qHideAfterBoxes = false;
       updateEyeButton('apt-q-after-eye-btn', false);
