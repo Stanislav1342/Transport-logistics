@@ -107,6 +107,7 @@ class EtrnService:
         model_source: Union[str, os.PathLike, BinaryIO, bytes],
         percent_source: Union[str, os.PathLike, BinaryIO, bytes],
         output_filepath: Optional[Union[str, os.PathLike]] = None,
+        progress_cb: Optional[ProgressCallback] = None,
     ) -> bytes:
         """
         Собирает стилизованный отчет из трех источников данных.
@@ -118,6 +119,7 @@ class EtrnService:
             model_filepath=model_source,
             percent_filepath=percent_source,
             output_filepath=output_filepath,
+            progress_cb=progress_cb,
         )
 
     # -------------------------------------------------------------------------

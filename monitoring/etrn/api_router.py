@@ -132,6 +132,7 @@ async def process_files(
     date_to: Optional[str] = Form(None, description="Дата окончания периода (ДД.ММ.ГГГГ)"),
     date_label: Optional[str] = Form(None, description="Метка даты для имени файла (напр. '04.11.2026')"),
     as_json: Optional[bool] = Form(False, description="Вернуть JSON с task_id вместо бинарного потока"),
+    async_mode: Optional[bool] = Form(False, description="Запустить сборку в фоне и отслеживать реальный прогресс через /task-status/{task_id}"),
 ):
     try:
         for upload_f in (etrn_file, model_file, percent_file):
@@ -150,14 +151,6 @@ async def process_files(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Один или несколько загруженных файлов Excel пустые.",
             )
-
-        # Генерация отчета в пуле потоков без блокировки event loop
-        report_bytes = await asyncio.to_thread(
-            service.build_report_from_sources,
-            etrn_source=etrn_bytes,
-            model_source=model_bytes,
-            percent_source=percent_bytes,
-        )
 
         # Определение меток дат и имени файла
         s_from = (date_from or "").strip()
@@ -180,7 +173,6 @@ async def process_files(
         if not s_to:
             s_to = s_from
 
-        # Если даты совпадают — в названии файла и теме ставится только одна дата!
         if s_from == s_to:
             label = s_from
             out_filename = f"ЭТРН_{s_from}.xlsx"
@@ -194,6 +186,79 @@ async def process_files(
         out_dir = os.path.join(out_root, task_id)
         os.makedirs(out_dir, exist_ok=True)
         out_filepath = os.path.join(out_dir, out_filename)
+
+        if async_mode:
+            with _TASKS_LOCK:
+                _TASKS_STORE[task_id] = {
+                    "task_id": task_id,
+                    "status": "running",
+                    "progress": 5,
+                    "message": "Файлы получены, запуск обработки...",
+                    "filename": out_filename,
+                    "date_label": label,
+                    "date_from": s_from,
+                    "date_to": s_to,
+                    "created_at": datetime.now().isoformat(),
+                }
+
+            def _worker() -> None:
+                def _on_prog(pct: int, msg: str) -> None:
+                    with _TASKS_LOCK:
+                        st = _TASKS_STORE.get(task_id)
+                        if st and st.get("status") == "running":
+                            st["progress"] = max(int(st.get("progress") or 0), min(98, int(pct)))
+                            st["message"] = msg
+
+                try:
+                    res_bytes = service.build_report_from_sources(
+                        etrn_source=etrn_bytes,
+                        model_source=model_bytes,
+                        percent_source=percent_bytes,
+                        progress_cb=_on_prog,
+                    )
+                    tmp_fp = os.path.join(out_dir, f".{out_filename}.{task_id[:8]}.tmp")
+                    try:
+                        with open(tmp_fp, "wb") as f:
+                            f.write(res_bytes)
+                        os.replace(tmp_fp, out_filepath)
+                    finally:
+                        if os.path.exists(tmp_fp):
+                            try:
+                                os.remove(tmp_fp)
+                            except Exception:
+                                pass
+                    with _TASKS_LOCK:
+                        st = _TASKS_STORE.get(task_id)
+                        if st is not None:
+                            st["status"] = "completed"
+                            st["progress"] = 100
+                            st["message"] = "Отчёт ЭТРН успешно сформирован"
+                            st["file_path"] = out_filepath
+                            st["completed_at"] = datetime.now().isoformat()
+                except Exception as exc:
+                    with _TASKS_LOCK:
+                        st = _TASKS_STORE.get(task_id)
+                        if st is not None:
+                            st["status"] = "error"
+                            st["error"] = str(exc)
+                            st["message"] = f"Ошибка обработки: {exc}"
+
+            threading.Thread(target=_worker, name=f"etrn-{task_id[:8]}", daemon=True).start()
+            return {
+                "status": "running",
+                "task_id": task_id,
+                "filename": out_filename,
+                "date_label": label,
+                "download_url": f"/api/etrn/download/{task_id}",
+            }
+
+        # Синхронный режим (обратная совместимость)
+        report_bytes = await asyncio.to_thread(
+            service.build_report_from_sources,
+            etrn_source=etrn_bytes,
+            model_source=model_bytes,
+            percent_source=percent_bytes,
+        )
 
         tmp_filepath = os.path.join(out_dir, f".{out_filename}.{task_id[:8]}.tmp")
         try:

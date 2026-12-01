@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ПУЛЬС — Транспортная логистика</title>
-  <link rel="stylesheet" href="/static/apt_waybills.css?v=3.1">
+  <link rel="stylesheet" href="/static/apt_waybills.css?v=3.2">
   <style>
     :root {
       --primary: #174ea6;
@@ -1143,7 +1143,7 @@
             <p>Единый корпоративный портал автоматизации транспортной логистики ФК «ПУЛЬС» (РЦ Черная Грязь)</p>
           </div>
           <span class="badge" id="portal-version-badge">
-            <span class="badge-dot"></span> Версия 3.1
+            <span class="badge-dot"></span> Версия 3.2
           </span>
         </div>
 
@@ -5062,25 +5062,19 @@
       formData.append('date_to', date_to);
       formData.append('date_label', date_label);
       formData.append('as_json', 'true');
+      formData.append('async_mode', 'true');
 
       const progCard = document.getElementById('etrn-progress-card');
       const progBar = document.getElementById('etrn-progress-bar');
       const progDesc = document.getElementById('etrn-progress-desc');
       const rCardEl = document.getElementById('etrn-result-card');
       if (rCardEl) rCardEl.style.display = 'none';
-      let etrnPct = 10;
       const setEtrnProg = (pct, text) => {
-        etrnPct = pct;
         if (progCard) progCard.style.display = 'block';
         if (progBar) progBar.style.width = `${pct}%`;
         if (progDesc) progDesc.textContent = `${text} — ${pct}%`;
       };
-      setEtrnProg(15, 'Загрузка файлов на сервер...');
-      const etrnTimer = setInterval(() => {
-        if (etrnPct < 88) {
-          setEtrnProg(Math.min(88, etrnPct + 9), 'Сведение таблиц и расчёт отчёта ЭТРН...');
-        }
-      }, 350);
+      setEtrnProg(5, 'Загрузка файлов на сервер...');
 
       try {
         const resp = await fetch('/api/etrn/process-files', {
@@ -5092,12 +5086,37 @@
         if (!resp.ok) {
           throw new Error(data.detail || 'Ошибка при обработке файлов');
         }
-        clearInterval(etrnTimer);
-        setEtrnProg(100, 'Отчёт ЭТРН сформирован');
 
-        currentEtrnTaskId = data.task_id;
-        currentEtrnFilename = data.filename;
-        currentEtrnDateLabel = data.date_label || date_label;
+        const taskId = data.task_id;
+        let finalTask = data;
+        if (data.status === 'running' && taskId) {
+          while (true) {
+            await new Promise(r => setTimeout(r, 600));
+            const stResp = await fetch(`/api/etrn/task-status/${encodeURIComponent(taskId)}`, {
+              headers: authHeaders(),
+              cache: 'no-store'
+            });
+            const st = await stResp.json();
+            if (!stResp.ok) {
+              throw new Error(st.detail || 'Ошибка получения статуса задачи ЭТРН');
+            }
+            const curPct = Math.max(5, Math.min(100, Number(st.progress || 0)));
+            setEtrnProg(curPct, st.message || 'Формирование отчёта ЭТРН...');
+            if (st.status === 'completed') {
+              finalTask = st;
+              break;
+            }
+            if (st.status === 'error') {
+              throw new Error(st.error || st.message || 'Ошибка при формировании отчёта ЭТРН');
+            }
+          }
+        } else {
+          setEtrnProg(100, 'Отчёт ЭТРН сформирован');
+        }
+
+        currentEtrnTaskId = finalTask.task_id || taskId;
+        currentEtrnFilename = finalTask.filename || data.filename;
+        currentEtrnDateLabel = finalTask.date_label || data.date_label || date_label;
         const zipStem = String(currentEtrnFilename || 'ЭТРН_Отчет').replace(/\.xlsx$/i, '');
         const zipFilename = `${zipStem}.zip`;
 
@@ -5107,7 +5126,7 @@
 
         details.innerHTML = `Архив: <b>${zipFilename}</b> &bull; Период: <b>${currentEtrnDateLabel}</b>`;
         if (dlBtn) {
-          dlBtn.dataset.downloadUrl = `/api/etrn/download/${encodeURIComponent(data.task_id)}`;
+          dlBtn.dataset.downloadUrl = `/api/etrn/download/${encodeURIComponent(currentEtrnTaskId)}`;
           dlBtn.dataset.downloadFilename = zipFilename;
         }
         setTimeout(() => {
@@ -5115,7 +5134,6 @@
           if (rCard) rCard.style.display = 'block';
         }, 300);
       } catch (err) {
-        clearInterval(etrnTimer);
         if (progCard) progCard.style.display = 'none';
         alert('Ошибка: ' + err.message);
       } finally {
@@ -5282,7 +5300,7 @@
       }
     }
   </script>
-  <script src="/static/apt_box_editor.js?v=3.1"></script>
-  <script src="/static/apt_waybills.js?v=3.1"></script>
+  <script src="/static/apt_box_editor.js?v=3.2"></script>
+  <script src="/static/apt_waybills.js?v=3.2"></script>
 </body>
 </html>

@@ -522,26 +522,37 @@
     if (!card) return;
     card.style.display = 'block';
     const stage = String(statusData.stage || 'render');
-    const pct = Math.max(0, Math.min(100, Number(statusData.progress || 0)));
-    const curRank = STAGE_ORDER[stage] || 1;
+    const rawPct = Math.max(0, Math.min(100, Number(statusData.progress || 0)));
+    const proc = Math.max(0, Number(statusData.processed_pages || 0));
+    const tot = Math.max(0, Number(statusData.total_pages || 0));
+    const filesTot = Math.max(1, Number(statusData.files_total || 1));
+    const curFileIdx = Math.max(1, Number(statusData.current_file_idx || 1));
 
-    ['render', 'detect', 'analyze'].forEach(st => {
-      const el = $(`apt-step-${st}`);
-      if (!el) return;
-      const r = STAGE_ORDER[st];
-      el.classList.remove('is-active', 'is-done');
-      if (statusData.status === 'ready' || r < curRank) {
-        el.classList.add('is-done');
-      } else if (r === curRank) {
-        el.classList.add('is-active');
-      }
-    });
+    let pct = rawPct;
+    if (statusData.status === 'ready') {
+      pct = 100;
+    } else if (statusData.status === 'error') {
+      pct = state.maxProgressPct || 0;
+    } else if (tot > 0) {
+      // Пересчитываем плавный монотонный прогресс по страницам и текущему этапу внутри чанка (16 стр.)
+      const chunkSize = Math.min(16, tot);
+      const stageWeight = stage === 'render' ? 0.15 : (stage === 'detect' ? 0.55 : (stage === 'analyze' ? 0.92 : 0.1));
+      const chunkStart = Math.max(0, proc - chunkSize);
+      const effectivePages = chunkStart + Math.max(0, proc - chunkStart) * stageWeight;
+      const fileFrac = Math.max(0, Math.min(1, effectivePages / tot));
+      const overallFrac = filesTot > 1
+        ? ((curFileIdx - 1) + fileFrac) / filesTot
+        : fileFrac;
+      const computed = Math.round(3 + overallFrac * 94);
+      pct = Math.min(98, Math.max(state.maxProgressPct || 2, computed));
+    } else {
+      pct = Math.min(98, Math.max(state.maxProgressPct || 0, Math.min(15, rawPct)));
+    }
+    state.maxProgressPct = pct;
 
     const fill = $('apt-progress-fill');
     if (fill) fill.style.width = `${pct}%`;
 
-    const proc = statusData.processed_pages ?? 0;
-    const tot = statusData.total_pages ?? 0;
     const stageLabels = {
       queued: 'Подготовка к проверке...',
       init: 'Подготовка к проверке...',
@@ -553,9 +564,8 @@
     };
     const txt = $('apt-progress-text');
     if (txt) {
-      const filesTot = Number(statusData.files_total || 0);
       const filePrefix = filesTot > 1
-        ? `Файл ${statusData.current_file_idx || 1} из ${filesTot}${statusData.current_filename ? ` (${statusData.current_filename})` : ''} · `
+        ? `Файл ${curFileIdx} из ${filesTot}${statusData.current_filename ? ` (${statusData.current_filename})` : ''} · `
         : '';
       const pagePart = tot > 0 ? ` (${proc} из ${tot} стр.)` : '';
       txt.textContent = `${filePrefix}${stageLabels[stage] || 'Проверка маршрутных листов'}${pagePart} — ${pct}%`;
@@ -577,6 +587,7 @@
     stopPolling();
     state.uploading = true;
     state.checkStartedAtMs = Date.now();
+    state.maxProgressPct = 0;
     state.checkElapsedBySession = state.checkElapsedBySession || {};
     updateDropzoneUI();
 

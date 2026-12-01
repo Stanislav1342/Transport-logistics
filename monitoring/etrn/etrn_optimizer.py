@@ -116,6 +116,7 @@ def process_and_style_etrn(
     model_filepath: Union[str, os.PathLike, BinaryIO, bytes],
     percent_filepath: Union[str, os.PathLike, BinaryIO, bytes],
     output_filepath: Optional[Union[str, os.PathLike]] = None,
+    progress_cb=None,
 ) -> bytes:
     """
     Обрабатывает исходные таблицы ЭТРН, моделей расчетов и процента,
@@ -130,19 +131,30 @@ def process_and_style_etrn(
     - bytes: Содержимое готового XLSX-документа.
     - При указании output_filepath также сохраняет файл на диск.
     """
+    def _emit(pct: int, msg: str) -> None:
+        if progress_cb:
+            try:
+                progress_cb(pct, msg)
+            except Exception:
+                pass
+
     source_name = str(input_filepath) if isinstance(input_filepath, (str, os.PathLike)) else "память"
+    _emit(10, "Чтение таблицы «ЭТРН 1с.xlsx»...")
     print(f"\n[ЭТРН-Оптимизатор] Чтение исходных данных ЭТРН ({source_name})...")
     df = _read_excel_or_csv(input_filepath)
 
     model_name = str(model_filepath) if isinstance(model_filepath, (str, os.PathLike)) else "память"
+    _emit(28, "Чтение таблицы «Модель расчетов.xlsx»...")
     print(f"[ЭТРН-Оптимизатор] Чтение файла моделей расчетов ({model_name})...")
     model_df = _read_excel_or_csv(model_filepath)
 
     percent_name = str(percent_filepath) if isinstance(percent_filepath, (str, os.PathLike)) else "память"
+    _emit(42, "Чтение таблицы «Процент.xlsx»...")
     print(f"[ЭТРН-Оптимизатор] Чтение файла отчета подписания ({percent_name})...")
     percent_df = _read_excel_or_csv(percent_filepath, is_percent=True)
 
     # --- ЭТАП 1: ОБРАБОТКА ДАННЫХ (pandas) ---
+    _emit(55, "Сведение таблиц и расчёт показателей...")
     df = df[df['Состояние ЭДО'].astype(str).str.strip() != 'Завершен'].copy()
 
     df['Перевозчик'] = df['Перевозчик'].astype(str).str.strip()
@@ -246,15 +258,18 @@ def process_and_style_etrn(
     os.close(temp_fd)
 
     try:
+        _emit(70, "Запись листов Excel...")
         with pd.ExcelWriter(temp_path, engine='openpyxl') as writer:
             df.to_excel(writer, sheet_name='ЭТРН', index=False)
             report_df.to_excel(writer, sheet_name='Отчет', index=False)
         
+        _emit(84, "Стилизация и форматирование документа...")
         print("[ЭТРН-Оптимизатор] Стилизация документа (автоширина, автофильтр, шрифты)...")
         wb = openpyxl.load_workbook(temp_path)
         for sheet_name in wb.sheetnames:
             style_worksheet(wb[sheet_name])
 
+        _emit(95, "Сохранение итогового отчёта...")
         out_stream = io.BytesIO()
         wb.save(out_stream)
         result_bytes = out_stream.getvalue()
