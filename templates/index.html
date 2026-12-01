@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ПУЛЬС — Транспортная логистика</title>
-  <link rel="stylesheet" href="/static/apt_waybills.css?v=2.20">
+  <link rel="stylesheet" href="/static/apt_waybills.css?v=3.0">
   <style>
     :root {
       --primary: #174ea6;
@@ -1143,7 +1143,7 @@
             <p>Единый корпоративный портал автоматизации транспортной логистики ФК «ПУЛЬС» (РЦ Черная Грязь)</p>
           </div>
           <span class="badge" id="portal-version-badge">
-            <span class="badge-dot"></span> Версия 2.20
+            <span class="badge-dot"></span> Версия 3.0
           </span>
         </div>
 
@@ -1274,11 +1274,11 @@
                   <div style="font-size: 13px; font-weight: 600; color: var(--primary); margin-top: 4px;" id="currentFileLabel">Файл: -</div>
                 </div>
                 <div style="display:flex; gap: 8px; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-success" id="btn-schedule-download-zip" onclick="downloadAuthorizedFile('/api/schedules/download-zip', 'grafik_rk.zip', this)">
+                    📥 Скачать график (ZIP)
+                  </button>
                   <button class="btn btn-primary" id="directReloadBtn" onclick="reloadCurrentActiveFile()" style="display:none;">
                     ⚡ Пересобрать и обновить график
-                  </button>
-                  <button class="btn btn-outline" onclick="openFileSelectModal()" style="background: #fff;">
-                    🔄 Выбрать / Обновить из Excel
                   </button>
                 </div>
               </div>
@@ -1393,9 +1393,14 @@
               </div>
             </div>
 
-            <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 14px 18px; margin: 15px 0;">
-              <div style="font-size: 14px; font-weight: 700; color: #166534;">✅ Все файлы заявок успешно сформированы и сохранены</div>
-              <div style="font-size: 12px; color: #1e293b; margin-top: 4px;" id="ordersSavedFolderLabel"></div>
+            <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 14px 18px; margin: 15px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+              <div>
+                <div style="font-size: 14px; font-weight: 700; color: #166534;">✅ Все файлы заявок успешно сформированы</div>
+                <div style="font-size: 12px; color: #1e293b; margin-top: 4px;" id="ordersSavedFolderLabel"></div>
+              </div>
+              <button type="button" class="btn btn-success" id="btn-orders-download-zip" onclick="downloadAuthorizedFile('/api/orders/download-zip', 'zayavki.zip', this)">
+                📥 Скачать все заявки (ZIP)
+              </button>
             </div>
 
             <div class="table-responsive">
@@ -1514,16 +1519,19 @@
           <!-- Загрузка 3 файлов -->
           <div id="etrn-pane-manual" style="display: block;">
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 16px;">
-              <div style="border: 1px dashed var(--border); padding: 12px; border-radius: 8px; background: #fafafa;">
-                <label style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 6px;">1. «ЭТРН 1с.xlsx»</label>
+              <div class="etrn-dropzone" data-input-id="etrn-file-1" style="border: 2px dashed var(--border); padding: 16px 14px; border-radius: 10px; background: #fafafa; cursor: pointer; transition: all 0.15s ease;">
+                <label for="etrn-file-1" style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 6px; cursor: pointer;">1. «ЭТРН 1с.xlsx»</label>
+                <div class="etrn-dz-hint" id="etrn-file-1-status" style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Перетащите файл сюда или нажмите для выбора</div>
                 <input type="file" id="etrn-file-1" accept=".xlsx,.csv" class="form-control" style="font-size: 12px;">
               </div>
-              <div style="border: 1px dashed var(--border); padding: 12px; border-radius: 8px; background: #fafafa;">
-                <label style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 6px;">2. «Модель расчетов.xlsx»</label>
+              <div class="etrn-dropzone" data-input-id="etrn-file-2" style="border: 2px dashed var(--border); padding: 16px 14px; border-radius: 10px; background: #fafafa; cursor: pointer; transition: all 0.15s ease;">
+                <label for="etrn-file-2" style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 6px; cursor: pointer;">2. «Модель расчетов.xlsx»</label>
+                <div class="etrn-dz-hint" id="etrn-file-2-status" style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Перетащите файл сюда или нажмите для выбора</div>
                 <input type="file" id="etrn-file-2" accept=".xlsx" class="form-control" style="font-size: 12px;">
               </div>
-              <div style="border: 1px dashed var(--border); padding: 12px; border-radius: 8px; background: #fafafa;">
-                <label style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 6px;">3. «Процент.xlsx»</label>
+              <div class="etrn-dropzone" data-input-id="etrn-file-3" style="border: 2px dashed var(--border); padding: 16px 14px; border-radius: 10px; background: #fafafa; cursor: pointer; transition: all 0.15s ease;">
+                <label for="etrn-file-3" style="font-weight: 700; font-size: 13px; display: block; margin-bottom: 6px; cursor: pointer;">3. «Процент.xlsx»</label>
+                <div class="etrn-dz-hint" id="etrn-file-3-status" style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Перетащите файл сюда или нажмите для выбора</div>
                 <input type="file" id="etrn-file-3" accept=".xlsx" class="form-control" style="font-size: 12px;">
               </div>
             </div>
@@ -1576,9 +1584,9 @@
           </div>
 
           <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-            <a id="btn-etrn-download" class="btn btn-primary" href="#" download style="text-decoration: none;">
+            <button type="button" id="btn-etrn-download" class="btn btn-primary" onclick="downloadEtrnReport(this)">
               📥 Скачать отчет (.xlsx)
-            </a>
+            </button>
           </div>
         </div>
       </section>
@@ -5065,8 +5073,10 @@
         const dlBtn = document.getElementById('btn-etrn-download');
 
         details.innerHTML = `Файл: <b>${currentEtrnFilename}</b> &bull; Период: <b>${currentEtrnDateLabel}</b> &bull; Сформирован мгновенно из 3 файлов`;
-        dlBtn.href = `/api/etrn/download/${encodeURIComponent(data.task_id)}`;
-        dlBtn.setAttribute('download', currentEtrnFilename);
+        if (dlBtn) {
+          dlBtn.dataset.downloadUrl = `/api/etrn/download/${encodeURIComponent(data.task_id)}`;
+          dlBtn.dataset.downloadFilename = currentEtrnFilename || 'ЭТРН_Отчет.xlsx';
+        }
         rCard.style.display = 'block';
 
         alert('✅ Отчет ЭТРН успешно собран!');
@@ -5077,6 +5087,108 @@
         btn.innerText = '⚡ Собрать отчет из файлов';
       }
     }
+
+    async function downloadAuthorizedFile(url, fallbackFilename, btnEl) {
+      const origText = btnEl ? btnEl.textContent : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'Скачивание...';
+      }
+      try {
+        const resp = await fetch(url, { headers: authHeaders(), cache: 'no-store' });
+        if (!resp.ok) {
+          let msg = `HTTP ${resp.status}`;
+          try { const d = await resp.json(); msg = d.detail || d.message || msg; } catch (_) {}
+          throw new Error(msg);
+        }
+        const blob = await resp.blob();
+        let fname = fallbackFilename || 'download.bin';
+        const cd = resp.headers.get('Content-Disposition') || '';
+        const utf8Match = cd.match(/filename\*=UTF-8''([^;]+)/i);
+        const plainMatch = cd.match(/filename="?([^";]+)"?/i);
+        if (utf8Match && utf8Match[1]) {
+          try { fname = decodeURIComponent(utf8Match[1]); } catch (_) {}
+        } else if (plainMatch && plainMatch[1]) {
+          fname = plainMatch[1];
+        }
+        const objUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objUrl;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+      } catch (err) {
+        alert('Не удалось скачать файл: ' + err.message);
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = origText;
+        }
+      }
+    }
+
+    function downloadEtrnReport(btnEl) {
+      if (!currentEtrnTaskId) {
+        alert('Сначала сформируйте отчет ЭТРН!');
+        return;
+      }
+      const url = (btnEl && btnEl.dataset.downloadUrl) || `/api/etrn/download/${encodeURIComponent(currentEtrnTaskId)}`;
+      const fname = (btnEl && btnEl.dataset.downloadFilename) || currentEtrnFilename || 'ЭТРН_Отчет.xlsx';
+      downloadAuthorizedFile(url, fname, btnEl);
+    }
+
+    (function initEtrnDropzones() {
+      document.querySelectorAll('.etrn-dropzone').forEach(zone => {
+        const inputId = zone.getAttribute('data-input-id');
+        const input = document.getElementById(inputId);
+        const statusEl = document.getElementById(inputId + '-status');
+        if (!input) return;
+
+        const updateZoneVisual = () => {
+          const f = input.files && input.files[0];
+          if (f) {
+            zone.style.borderColor = '#16a34a';
+            zone.style.background = '#f0fdf4';
+            if (statusEl) {
+              statusEl.textContent = '✓ Выбран: ' + f.name;
+              statusEl.style.color = '#166534';
+              statusEl.style.fontWeight = '600';
+            }
+          } else {
+            zone.style.borderColor = '';
+            zone.style.background = '#fafafa';
+            if (statusEl) {
+              statusEl.textContent = 'Перетащите файл сюда или нажмите для выбора';
+              statusEl.style.color = '';
+              statusEl.style.fontWeight = '';
+            }
+          }
+        };
+
+        input.addEventListener('change', updateZoneVisual);
+        zone.addEventListener('dragover', e => {
+          e.preventDefault();
+          zone.style.borderColor = '#2563eb';
+          zone.style.background = '#eff6ff';
+        });
+        zone.addEventListener('dragleave', e => {
+          e.preventDefault();
+          updateZoneVisual();
+        });
+        zone.addEventListener('drop', e => {
+          e.preventDefault();
+          const files = e.dataTransfer && e.dataTransfer.files;
+          if (files && files.length > 0) {
+            const dt = new DataTransfer();
+            dt.items.add(files[0]);
+            input.files = dt.files;
+            updateZoneVisual();
+          }
+        });
+      });
+    })();
 
     function openEtrnSendModal() {
       if (!currentEtrnTaskId) {
@@ -5134,7 +5246,7 @@
       }
     }
   </script>
-  <script src="/static/apt_box_editor.js?v=2.20"></script>
-  <script src="/static/apt_waybills.js?v=2.20"></script>
+  <script src="/static/apt_box_editor.js?v=3.0"></script>
+  <script src="/static/apt_waybills.js?v=3.0"></script>
 </body>
 </html>

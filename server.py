@@ -28,6 +28,7 @@ import sys
 import tempfile
 import threading
 import time
+import io
 import urllib.parse
 import uuid
 import webbrowser
@@ -36,7 +37,7 @@ from typing import Any, Optional
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import uvicorn
@@ -78,7 +79,7 @@ except Exception as _mc_exc:
 
 # ─── Настройка FastAPI и CORS ─────────────────────────────────────────────────
 
-PORTAL_VERSION = "2.20"
+PORTAL_VERSION = "3.0"
 app = FastAPI(title="ПУЛЬС — Транспортная логистика", version=f"v{PORTAL_VERSION}")
 
 ALLOWED_ORIGIN_REGEX = (
@@ -1317,16 +1318,13 @@ def send_free_trips_emails(req: EmailRequest, request: Request):
 
 
 def _generate_orders_from_excel_path(excel_path: str, user_login: str) -> dict[str, Any]:
-    """Общий helper генерации заявок перевозчикам из локального/временного Excel-файла."""
+    """Общий helper генерации заявок перевозчикам из временного Excel-файла."""
     template_candidates = [
+        os.path.join(server_config.get_data_dir(BASE_DIR), "Шаблон.docx"),
         os.path.join(BASE_DIR, "data", "Шаблон.docx"),
         os.path.join(BASE_DIR, "opt", "Шаблон.docx"),
         os.path.join(BASE_DIR, "Шаблон.docx"),
     ]
-    net_dir = get_network_base_dir()
-    if net_dir:
-        template_candidates.append(os.path.join(net_dir, "Шаблон.docx"))
-        template_candidates.append(os.path.join(net_dir, "Заявки", "Шаблон.docx"))
     template_path = template_candidates[0]
     for cand in template_candidates:
         if os.path.exists(cand):
@@ -1428,6 +1426,85 @@ def generate_orders_from_notebook(request: Request):
     raise HTTPException(
         status_code=501,
         detail="Чтение локального файла «Тетрадь» отключено. Загрузите реестр отгрузок (.xlsx) через форму в браузере.",
+    )
+
+
+@app.get("/api/schedules/download-zip")
+def download_schedule_zip(request: Request):
+    """Отдаёт готовый график РК пользователя в виде ZIP-архива."""
+    user = check_auth(request, required_section="opt_schedules")
+    state = _get_user_schedule_state(user["login"])
+    target_file = state.get("last_output_path")
+    if not target_file or not os.path.isfile(target_file):
+        raise HTTPException(status_code=404, detail="Сначала сформируйте график РК.")
+
+    buf = io.BytesIO()
+    fname = os.path.basename(target_file)
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.write(target_file, arcname=fname)
+    zip_bytes = buf.getvalue()
+    stem = os.path.splitext(fname)[0]
+    dl_name = f"{stem}.zip"
+    quoted = urllib.parse.quote(dl_name)
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f"attachment; filename=\"schedule.zip\"; filename*=UTF-8''{quoted}",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@app.get("/api/orders/download-zip")
+def download_orders_zip(request: Request):
+    """Упаковывает все сформированные заявки (.docx) и сводный реестр (.xlsx) пользователя в ZIP."""
+    user = check_auth(request, required_section="opt_orders")
+    state = _get_user_orders_state(user["login"])
+    orders_dir = get_orders_dir()
+    orders_list = state.get("orders") or []
+    summary_excel = state.get("summary_excel")
+    date_tag = str(state.get("date_tag") or datetime.datetime.now().strftime("%d.%m")).strip()
+
+    files_to_pack: list[tuple[str, str]] = []
+    seen_names: set[str] = set()
+    for ord_item in orders_list:
+        fpath = ord_item.get("filepath") or (
+            os.path.join(orders_dir, os.path.basename(ord_item["filename"]))
+            if ord_item.get("filename")
+            else None
+        )
+        if fpath and os.path.isfile(fpath):
+            arc = os.path.basename(fpath)
+            if arc not in seen_names:
+                files_to_pack.append((fpath, arc))
+                seen_names.add(arc)
+
+    if summary_excel:
+        s_path = summary_excel if os.path.isfile(summary_excel) else os.path.join(orders_dir, os.path.basename(summary_excel))
+        if os.path.isfile(s_path):
+            arc = os.path.basename(s_path)
+            if arc not in seen_names:
+                files_to_pack.append((s_path, arc))
+                seen_names.add(arc)
+
+    if not files_to_pack:
+        raise HTTPException(status_code=404, detail="Сначала сформируйте заявки перевозчикам.")
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for fpath, arc in files_to_pack:
+            zf.write(fpath, arcname=arc)
+    zip_bytes = buf.getvalue()
+    dl_name = f"Заявки_{date_tag}.zip"
+    quoted = urllib.parse.quote(dl_name)
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f"attachment; filename=\"orders.zip\"; filename*=UTF-8''{quoted}",
+            "Cache-Control": "no-store",
+        },
     )
 
 
